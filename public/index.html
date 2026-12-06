@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Sensitivity, Zoom & FOV Finder Pro (FPS / TPS)</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">AI</div>
+      <div>
+        <h1>Sensitivity, Zoom &amp; FOV Finder Pro</h1>
+        <small>3D FPS / TPS • Oblivity Blind Sweep • Aimlabs Profil • 10cm DPI &amp; Hz Kalibrace</small>
+      </div>
+    </div>
+
+    <div class="bridge-status">
+      <div class="pill" id="bridgePill">
+        <span class="dot" id="bridgeDot"></span>
+        <span id="bridgeText">Antigravity AI Most: Připojeno</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="btnCheckAiPreset">Zkontrolovat AI návrh</button>
+      <button class="btn btn-purple btn-sm" id="btnCopyReport">Shrnutí pro AI chat</button>
+    </div>
+  </header>
+
+  <section class="ai-banner" id="aiBanner">
+    <div class="ai-banner-text">
+      <strong id="aiBannerTitle">Nové nastavení připravené od AI (Antigravity)!</strong>
+      <p id="aiBannerMsg"></p>
+      <p id="aiBannerSpecs" style="color: #7dd3fc; font-weight: 700; margin-top: 4px;"></p>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-emerald btn-sm" id="btnApplyAiPreset">Aplikovat AI nastavení</button>
+      <button class="btn btn-ghost btn-sm" id="btnDismissAiPreset">Skrýt</button>
+    </div>
+  </section>
+
+  <main class="layout">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="card">
+        <div class="card-title">1. Hra, Pohled (POV/FOV) &amp; Pohyb</div>
+        <div class="game-grid" id="gameGrid"></div>
+
+        <div class="field">
+          <div class="field-row">
+            <label>Pohled kamery (POV)</label>
+            <span class="val" id="povLabel">1st Person (FPS)</span>
+          </div>
+          <div class="segmented">
+            <button class="seg-btn active" data-pov="fps">1st Person (FPS)</button>
+            <button class="seg-btn" data-pov="tps">3rd Person (TPS)</button>
+          </div>
+        </div>
+
+        <div class="field" id="tpsSideField" style="display:none;">
+          <div class="field-row"><label>Rameno kamery (Marvel Rivals)</label></div>
+          <div class="segmented">
+            <button class="seg-btn active" data-tps-side="right">Pravé rameno</button>
+            <button class="seg-btn" data-tps-side="left">Levé rameno</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="fovSlider">Horizontal FOV</label>
+            <span class="val" id="fovVal">100°</span>
+          </div>
+          <input type="range" id="fovSlider" min="70" max="120" step="1" value="100" />
+          <div class="chip-row">
+            <button class="chip" data-fov="85">85°</button>
+            <button class="chip" data-fov="90">90° (Rivals)</button>
+            <button class="chip" data-fov="100">100° (Hunt)</button>
+            <button class="chip" data-fov="103">103° (OW2)</button>
+            <button class="chip" data-fov="110">110°</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-row"><label>Styl statických cílů</label></div>
+          <div class="segmented">
+            <button class="seg-btn active" data-target-style="orb">3D Koule</button>
+            <button class="seg-btn" data-target-style="humanoid">Silueta (Hlava)</button>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <label for="wasdToggle">
+            WASD pohyb + skok (Space)
+            <small>Míření za pohybu jako v reálném duelu</small>
+          </label>
+          <input type="checkbox" id="wasdToggle" />
+        </div>
+
+        <div class="toggle-row">
+          <label for="randToggle">
+            Sensitivity Randomizer (±18%)
+            <small>KovaaK’s trénink adaptace motoriky</small>
+          </label>
+          <input type="checkbox" id="randToggle" />
+        </div>
+
+        <!-- Crosshair Editor -->
+        <details class="collapsible">
+          <summary>Editor zaměřovače (Crosshair)</summary>
+          <div class="field">
+            <label>Tvar</label>
+            <select id="chStyle">
+              <option value="cross_dot">Kříž + Tečka</option>
+              <option value="cross">Jen Kříž</option>
+              <option value="dot">Jen Tečka</option>
+              <option value="circle_dot">Kroužek + Tečka</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label>Barva</label>
+              <input type="color" id="chColor" value="#22d3ee" style="width:42px; height:24px; border:none; background:none; cursor:pointer;" />
+            </div>
+            <div class="chip-row">
+              <button class="chip" data-ch-color="#22d3ee">Cyan</button>
+              <button class="chip" data-ch-color="#4ade80">Zelená</button>
+              <button class="chip" data-ch-color="#facc15">Žlutá</button>
+              <button class="chip" data-ch-color="#fb7185">Červená</button>
+              <button class="chip" data-ch-color="#ffffff">Bílá</button>
+            </div>
+          </div>
+          <div class="field">
+            <div class="field-row"><label>Délka</label><span class="val" id="chLenVal">9 px</span></div>
+            <input type="range" id="chLen" min="2" max="20" value="9" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label>Mezera (Gap)</label><span class="val" id="chGapVal">5 px</span></div>
+            <input type="range" id="chGap" min="0" max="14" value="5" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label>Tloušťka</label><span class="val" id="chThickVal">2 px</span></div>
+            <input type="range" id="chThick" min="1" max="5" step="0.5" value="2" />
+          </div>
+          <div class="toggle-row" style="margin-top:6px;">
+            <label for="chOutline">Černý obrys (Outline)</label>
+            <input type="checkbox" id="chOutline" checked />
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-title">2. Citlivost, DPI, Osa Y &amp; ADS</div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="dpiInput">DPI myši</label>
+            <span class="val" id="inGameSensVal">Hunt: 0.500</span>
+          </div>
+          <input type="number" id="dpiInput" min="100" max="12800" step="10" value="1600" />
+          <div class="chip-row">
+            <button class="chip" data-dpi="400">400</button>
+            <button class="chip" data-dpi="800">800</button>
+            <button class="chip active" data-dpi="1600">1600</button>
+            <button class="chip" data-dpi="3200">3200</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="cm360Slider">Citlivost X (cm / 360°)</label>
+            <span class="val" id="cm360Val">38.0 cm</span>
+          </div>
+          <input type="range" id="cm360Slider" min="14" max="75" step="0.5" value="38" />
+          <div class="chip-row">
+            <button class="chip" data-cm="24">24 cm</button>
+            <button class="chip" data-cm="32">32 cm (OW2/MR)</button>
+            <button class="chip" data-cm="40">40 cm (Hunt)</button>
+            <button class="chip" data-cm="50">50 cm</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="yRatioSlider">Poměr osy Y (Vertikální sens)</label>
+            <span class="val" id="yRatioVal">1.00× (1:1)</span>
+          </div>
+          <input type="range" id="yRatioSlider" min="0.60" max="1.40" step="0.02" value="1.00" />
+          <div class="chip-row">
+            <button class="chip" data-yratio="0.80">0.80× (Stabilní Y)</button>
+            <button class="chip" data-yratio="0.90">0.90×</button>
+            <button class="chip active" data-yratio="1.00">1.00× (1:1)</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="padInput">Šířka podložky (cm)</label>
+            <span class="val" id="pad180Val">180° = 19.0 cm</span>
+          </div>
+          <input type="number" id="padInput" min="18" max="120" step="1" value="45" />
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="scopeSelect">Optika / ADS Zoom (Pravé tlačítko)</label>
+            <span class="val" id="zoomVal">1.25×</span>
+          </div>
+          <select id="scopeSelect"></select>
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="adsMultSlider">ADS násobič citlivosti</label>
+            <span class="val" id="adsMultVal">0.800× (0% MDV)</span>
+          </div>
+          <input type="range" id="adsMultSlider" min="0.15" max="1.20" step="0.005" value="0.80" />
+          <div class="chip-row">
+            <button class="chip" data-mdv="0">0% MDV</button>
+            <button class="chip" data-mdv="100">100% MDV</button>
+            <button class="chip" data-mdv="133">133% MDV</button>
+            <button class="chip" data-mdv="1to1">1:1</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">3. Režim testu (8 drillů)</div>
+        <div class="drill-list" id="drillList">
+          <button class="drill-btn active" data-drill="flicks">
+            <strong>Flicky &amp; Přestřelení (24 cílů)</strong>
+            <small>Krátké, střední i široké flicky (overshoot vs. undershoot)</small>
+          </button>
+          <button class="drill-btn" data-drill="strafe_click">
+            <strong><span>Strafe-Click – Hunt Duel (20 cílů)</span><span class="tag-new">Nové</span></strong>
+            <small>Pohybující se postava – click-timing na hlavu při strafu</small>
+          </button>
+          <button class="drill-btn" data-drill="tracking">
+            <strong>Tracking – Pohyblivý cíl (22 s)</strong>
+            <small>Odhalí třes (moc rychlá) nebo zaostávání (moc pomalá)</small>
+          </button>
+          <button class="drill-btn" data-drill="target_switch">
+            <strong><span>Target Switching – 3 cíle (26 s)</span><span class="tag-new">Nové</span></strong>
+            <small>OW2 / Marvel Rivals styl: znič cíl paprskem a hned přepni</small>
+          </button>
+          <button class="drill-btn" data-drill="aerial">
+            <strong><span>Létající / Vertikální cíle (20 cílů)</span><span class="tag-new">Nové</span></strong>
+            <small>Test osy Y (Pharah, Echo, Iron Man, Spider-Man)</small>
+          </button>
+          <button class="drill-btn" data-drill="turn180">
+            <strong>180° Otočky &amp; Podložka (12 cílů)</strong>
+            <small>Rychlé otočky za záda a kontrola prostoru podložky</small>
+          </button>
+          <button class="drill-btn" data-drill="ads">
+            <strong>ADS / Zoom Finder (20 cílů)</strong>
+            <small>Drž pravé tlačítko – spočítá ideální ADS násobič a MDV %</small>
+          </button>
+          <button class="drill-btn" data-drill="fov">
+            <strong>FOV Finder (A/B/C srovnání)</strong>
+            <small>Otestuje 4 různá FOV a vyhodnotí nejlepší zorné pole</small>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Right Column -->
+    <section class="main-col">
+      <!-- 3D Aim Arena -->
+      <div class="arena-wrap" id="arenaWrap">
+        <canvas id="arenaCanvas"></canvas>
+
+        <div class="arena-hud-top">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <div class="hud-badge"><span id="hudProgress">Připraveno</span></div>
+            <div class="hud-badge" id="hudSensBadge">Sens: <span class="accent" id="hudSens">38.0 cm/360°</span></div>
+            <div class="hud-badge"><span id="hudPov">FPS</span> • FOV <span class="accent" id="hudFov">100°</span></div>
+            <div class="hud-badge" id="hudFlagsBadge" style="display:none; color:#34d399;"></div>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <div class="hud-badge" id="hudAdsBadge">Hipfire</div>
+            <div class="hud-badge" id="hudYaw">0°</div>
+            <button class="btn btn-ghost btn-sm" id="btnFullscreen" title="Celá obrazovka (přesné FOV monitoru)">⛶ Celá obrazovka</button>
+          </div>
+        </div>
+
+        <div class="arena-overlay" id="arenaOverlay">
+          <h2 id="overlayTitle">Flicky &amp; Přestřelení</h2>
+          <p id="overlayDesc">
+            Klikni pro spuštění 3D testu. Kurzor se zamkne přes Pointer Lock (1:1 surový pohyb myši).
+          </p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+            <button class="btn btn-primary" id="btnStartDrill">Spustit test (Lock myši)</button>
+            <button class="btn btn-amber" id="btnNextSweepStep" style="display:none;">Spustit další slepé kolo</button>
+            <button class="btn btn-emerald" id="btnResumeDrill" style="display:none;">Pokračovat v testu</button>
+            <button class="btn btn-ghost" id="btnAbortDrill" style="display:none;">Ukončit</button>
+          </div>
+          <div class="hint-bar">
+            <span><span class="kbd">LMB</span> Střelba / Paprsek</span>
+            <span><span class="kbd">RMB (držet)</span> ADS / Zoom</span>
+            <span><span class="kbd">WASD + Space</span> Pohyb (pokud zapnut)</span>
+            <span><span class="kbd">ESC</span> Pauza</span>
+            <span><span class="kbd">R</span> Restart</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Tabs Panel -->
+      <div class="card">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="analysis">Analýza &amp; AI Profil</button>
+          <button class="tab-btn" data-tab="sweep">Slepý Sweep (Oblivity)</button>
+          <button class="tab-btn" data-tab="calibration">Kalibrace Myši (DPI &amp; Hz)</button>
+          <button class="tab-btn" data-tab="converters">Převodník Her &amp; Hunt XML</button>
+          <button class="tab-btn" data-tab="fovfinder">FOV Finder</button>
+          <button class="tab-btn" data-tab="history">Historie (<span id="historyCount">0</span>)</button>
+        </div>
+
+        <!-- TAB 1: Analysis & Long-term AI Profile -->
+        <div class="tab-panel active" id="tab-analysis">
+          <div class="longterm-card" id="longTermCard" style="display:none;">
+            <div>
+              <div style="font-size:11px; text-transform:uppercase; color:var(--blue); font-weight:700;">Dlouhodobý pasivní AI Profil (Aimlabs agregace)</div>
+              <div style="font-size:16px; font-weight:800; margin-top:2px;">
+                Optimum: <span id="ltOptimalCm" style="color:var(--emerald);">-</span> cm/360°
+                <span style="font-size:12px; font-weight:500; color:var(--muted);" id="ltMeta"></span>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:11px; color:var(--muted);">Jistota (Confidence): <strong id="ltConfPct" style="color:#fff;">0%</strong></div>
+              <div class="conf-bar-wrap"><div class="conf-bar-fill" id="ltConfBar" style="width:0%;"></div></div>
+            </div>
+            <button class="btn btn-emerald btn-sm" id="btnApplyLongTerm">Použít dlouhodobé optimum</button>
+          </div>
+
+          <div class="verdict-box" id="verdictBox">
+            <div>
+              <h3 id="verdictTitle">Zatím nebylo dokončeno žádné kolo</h3>
+              <ul id="verdictNotes">
+                <li>Vyber hru vlevo, případně nejdřív zkalibruj reálné DPI v záložce <strong>Kalibrace Myši</strong>.</li>
+                <li>Pro nejlepší výsledek doporučuji zkusit <strong>Slepý Sweep (Oblivity)</strong> nebo sérii Flicky → Tracking → ADS.</li>
+              </ul>
+            </div>
+            <div class="verdict-actions" id="verdictActions" style="display:none;">
+              <button class="btn btn-emerald" id="btnApplyLocalRec">Aplikovat doporučení</button>
+              <button class="btn btn-ghost btn-sm" id="btnNextDrill">Spustit další kolo</button>
+            </div>
+          </div>
+
+          <div class="metrics-grid" id="metricsGrid"></div>
+
+          <div class="charts-grid">
+            <div class="chart-card">
+              <h4>Radar zásahů (Osa X vs. Y / Přestřelení)</h4>
+              <canvas id="radarCanvas" width="260" height="240"></canvas>
+            </div>
+            <div class="chart-card">
+              <h4 id="curveChartTitle">Trajektorie flicků (0° = střed cíle, + = přestřelení)</h4>
+              <canvas id="curveCanvas" width="560" height="240"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Oblivity Blind Sweep -->
+        <div class="tab-panel" id="tab-sweep">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <div>
+              <strong>Slepý automatický „Oblivity“ Sweep (bez placeba)</strong>
+              <p style="margin:2px 0 0; color:var(--muted); font-size:12px;">
+                Aplikace skryje číslo citlivosti, v náhodném pořadí prostřídá celé spektrum cm/360° a vykreslí křivku tvého reálného výkonu.
+              </p>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-amber btn-sm" id="btnStartSweep">Spustit slepý Sweep</button>
+              <button class="btn btn-ghost btn-sm" id="btnCancelSweep" style="display:none;">Zrušit Sweep</button>
+            </div>
+          </div>
+
+          <div class="sweep-config-grid">
+            <div>
+              <label style="font-size:11px; color:var(--muted);">Min cm/360° (nejrychlejší)</label>
+              <input type="number" id="sweepMinCm" min="14" max="55" value="22" />
+            </div>
+            <div>
+              <label style="font-size:11px; color:var(--muted);">Max cm/360° (nejpomalejší)</label>
+              <input type="number" id="sweepMaxCm" min="25" max="75" value="52" />
+            </div>
+            <div>
+              <label style="font-size:11px; color:var(--muted);">Počet slepých úrovní</label>
+              <select id="sweepTiers">
+                <option value="5">5 úrovní (~2.5 min)</option>
+                <option value="7" selected>7 úrovní (~3.5 min – doporučeno)</option>
+                <option value="9">9 úrovní (~5 min – max přesnost)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px; color:var(--muted);">Typ testu ve sweepu</label>
+              <select id="sweepDrillType">
+                <option value="flicks">Flicky (14 cílů / úroveň)</option>
+                <option value="strafe_click">Strafe-Click – Hunt (12 cílů / úroveň)</option>
+                <option value="tracking">Tracking (14 s / úroveň)</option>
+                <option value="target_switch">Target Switching (15 s / úroveň)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="advisor-box" id="sweepStatusBox" style="display:none;"></div>
+
+          <div class="card-title" style="margin-top:12px;">
+            <span>Váhy priorit (živě přepočítávají křivku)</span>
+            <div class="chip-row" style="margin:0;">
+              <button class="chip" data-wpreset="hunt">Hunt: Showdown</button>
+              <button class="chip" data-wpreset="ow2">OW2 / Marvel Rivals</button>
+              <button class="chip active" data-wpreset="balanced">Vyvážené</button>
+            </div>
+          </div>
+
+          <div class="weights-grid">
+            <div>
+              <div class="field-row"><label>Přesnost (Hlavy)</label><span class="val" id="wPrecVal">70</span></div>
+              <input type="range" id="wPrec" min="0" max="100" value="70" />
+            </div>
+            <div>
+              <div class="field-row"><label>Rychlost (TTK)</label><span class="val" id="wSpeedVal">55</span></div>
+              <input type="range" id="wSpeed" min="0" max="100" value="55" />
+            </div>
+            <div>
+              <div class="field-row"><label>Plynulost (Low Jitter)</label><span class="val" id="wSmoothVal">65</span></div>
+              <input type="range" id="wSmooth" min="0" max="100" value="65" />
+            </div>
+            <div>
+              <div class="field-row"><label>180° Pohodlí podložky</label><span class="val" id="wTurnVal">40</span></div>
+              <input type="range" id="wTurn" min="0" max="100" value="40" />
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <h4>Graf Výkon vs. cm/360° (Gaussovo proložení + Sweet-Spot zóna)</h4>
+            <canvas id="sweepCanvas" width="840" height="260"></canvas>
+          </div>
+
+          <div class="advisor-box" id="sweepWinnerBox" style="display:none; margin-top:12px;"></div>
+        </div>
+
+        <!-- TAB 3: Mouse DPI & Polling Rate Calibration -->
+        <div class="tab-panel" id="tab-calibration">
+          <div class="two-col">
+            <div class="chart-card">
+              <h4>1. Fyzická kalibrace reálného DPI (DPI Deviation) &amp; Akcelerace</h4>
+              <p style="font-size:12px; color:var(--muted); margin:4px 0 10px;">
+                Přilož na podložku pravítko. Klikni na tlačítko, plynule přejeď myší přesně zadanou vzdálenost doprava a klikni levým tlačítkem pro uložení.
+              </p>
+              <div class="field">
+                <div class="field-row">
+                  <label for="calDistCm">Měřená vzdálenost na pravítku (cm)</label>
+                  <span class="val" id="calLiveCounts">0 counts</span>
+                </div>
+                <input type="number" id="calDistCm" min="5" max="30" step="1" value="10" />
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+                <button class="btn btn-primary btn-sm" id="btnCalSlow">Krok 1: Pomalý přejezd (změřit DPI)</button>
+                <button class="btn btn-ghost btn-sm" id="btnCalFast">Krok 2: Rychlý přejezd zpět (test akcelerace)</button>
+              </div>
+              <div class="advisor-box" id="calResultBox" style="margin-top:12px;">
+                Zatím nekalibrováno. Zadané DPI je <strong id="calNominalDpi">1600</strong>.
+              </div>
+              <button class="btn btn-emerald btn-sm" id="btnApplyCalDpi" style="display:none;">Použít naměřené reálné DPI</button>
+            </div>
+
+            <div class="chart-card">
+              <h4>2. Živý Polling Rate (Hz) &amp; Stabilita senzoru</h4>
+              <p style="font-size:12px; color:var(--muted); margin:4px 0 6px;">
+                Kruž rychle myší uvnitř modrého pole po dobu 2–3 sekund (čte <code>getCoalescedEvents</code> pro přesné měření 500 / 1000 / 4000 Hz).
+              </p>
+              <div class="poll-pad" id="pollPad">
+                <strong id="pollHzVal">0 Hz</strong>
+                <span style="font-size:12px; color:var(--muted);" id="pollSubVal">Kruž myší uvnitř tohoto pole…</span>
+              </div>
+              <div class="metrics-grid" style="margin-bottom:8px;">
+                <div class="metric-tile"><div class="label">Průměrný Hz</div><div class="number" id="pollAvgHz" style="color:var(--cyan);">-</div></div>
+                <div class="metric-tile"><div class="label">Špička (Peak)</div><div class="number" id="pollPeakHz" style="color:var(--emerald);">-</div></div>
+                <div class="metric-tile"><div class="label">Interval</div><div class="number" id="pollIntervalMs" style="color:var(--purple);">-</div></div>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnResetPoll">Resetovat měření Hz</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: Game Converters & Hunt XML -->
+        <div class="tab-panel" id="tab-converters">
+          <div class="advisor-box" id="dpiAdvisorBox"></div>
+          <div class="card-title" style="margin-top:12px;">Přesné hodnoty sensitivity pro všechny hry</div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Hra</th>
+                  <th>POV / FOV</th>
+                  <th>Sens X / Y (DPI: <span id="tblCurDpi">1600</span>)</th>
+                  <th>Sens (opt. <span id="tblRecDpi">1600</span> DPI)</th>
+                  <th>ADS / Zoom poznámka</th>
+                </tr>
+              </thead>
+              <tbody id="converterTableBody"></tbody>
+            </table>
+          </div>
+
+          <div style="margin-top:16px;">
+            <div class="card-title">
+              <span>Hunt: Showdown 1896 — attributes.xml (přesné 6desetinné hodnoty)</span>
+              <button class="btn btn-ghost btn-sm" id="btnCopyHuntXml">Kopírovat XML</button>
+            </div>
+            <small style="color:var(--muted);">
+              Cesta: <code>Steam\steamapps\common\Hunt Showdown 1896\USER\Profiles\default\attributes.xml</code> — spočítáno pro aktuální FOV a MDV (<span id="huntMdvSpan">0%</span>).
+            </small>
+            <pre class="code-box" id="huntXmlBox"></pre>
+          </div>
+        </div>
+
+        <!-- TAB 5: FOV Finder -->
+        <div class="tab-panel" id="tab-fovfinder">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+            <div>
+              <strong>Průvodce výběrem ideálního FOV (A/B/C test)</strong>
+              <p style="margin:2px 0 0; color:var(--muted); font-size:12px;">
+                Otestuj 4 zorná pole ve stejném testu a ohodnoť pohodlí hvězdičkami — vyhodnotíme vítězné FOV.
+              </p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btnResetFovStudy">Resetovat FOV studii</button>
+          </div>
+          <div class="fov-steps" id="fovStepsGrid"></div>
+          <div class="advisor-box" id="fovWinnerBox" style="display:none;"></div>
+        </div>
+
+        <!-- TAB 6: History -->
+        <div class="tab-panel" id="tab-history">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <span style="color:var(--muted); font-size:12px;">Uloženo v <code>data/history.json</code>, <code>data/latest_session.json</code> a <code>data/sweep_latest.json</code>.</span>
+            <button class="btn btn-ghost btn-sm" id="btnClearHistory">Vymazat historii</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Test</th>
+                  <th>Hra / POV / FOV</th>
+                  <th>cm/360°</th>
+                  <th>ADS×</th>
+                  <th>Klíčové metriky</th>
+                  <th>Skóre</th>
+                  <th>Akce</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

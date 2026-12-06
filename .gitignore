@@ -1,0 +1,14 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local user telemetry & AI presets
+data/*.json
+data/sessions/
+*.tmp
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
