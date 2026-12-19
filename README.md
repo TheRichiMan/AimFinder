@@ -1,44 +1,27 @@
-# AimFinder — AI Sensitivity, Zoom & FOV Finder Pro (FPS / TPS)
+# AimFinder — GPU WebGL2 Sensitivity, Flick, Zoom & FOV Finder Pro (FPS / TPS)
 
-Lokální 3D webová aplikace (s využitím *Pointer Lock API* pro přesný 1:1 pohyb myši) pro nalezení optimální citlivosti (`cm/360°`), **DPI**, **ADS/Zoom násobiče (MDV %)** a **FOV** pro FPS i 3rd-Person hry jako **Hunt: Showdown 1896**, **Overwatch 2**, **Marvel Rivals**, **Apex Legends**, **CS2** a **Valorant**.
+Lokální 3D GPU webová aplikace (**WebGL2** + raw hardware **`pointerrawupdate`** vstup + *Pointer Lock API*) pro nalezení optimální citlivosti (`cm/360°`), **DPI**, **ADS/Zoom násobiče (MDV %)** a **FOV** pro hry jako **Hunt: Showdown 1896**, **Overwatch 2**, **Marvel Rivals**, **Apex Legends**, **CS2** a **Valorant**.
 
 ## Hlavní funkce
-- **3D FPS & 3rd-Person (TPS) Engine:** Přepínání mezi pohledem z první osoby a třetí osoby přes pravé/levé rameno (reálná paralaxa ve stylu Marvel Rivals), nastavitelné Horizontal FOV (`70°–120°`), Fullscreen režim, volitelný **WASD pohyb + skok**, **Crosshair editor** a **Sensitivity Randomizer**.
-- **8 tréninkových a diagnostických drillů:**
-  - *Flicky & Přestřelení* (měří trajektorii, overshoot vs. undershoot, mikrokorekce, chybu osy X vs. Y)
-  - *Strafe-Click (Hunt: Showdown Duel)* (pohyblivé siluety, click-timing na hlavu)
-  - *Tracking* (detekce třesu/jitteru vs. zaostávání/lag)
-  - *Target Switching* (3 pohyblivé cíle s HP bary najednou)
-  - *Létající / Vertikální cíle* (test osy Y pro Pharah, Echo, Iron Mana apod.)
-  - *180° Otočky & Podložka*
-  - *ADS / Zoom Finder* (míření pravým tlačítkem + přepočet na Monitor Distance %)
-  - *FOV Finder* (A/B/C srovnání zorných polí + zrakové pohodlí)
-- **Slepý „Oblivity“ Sweep:** Náhodně prostřídá celé spektrum skrytých citlivostí bez placebo efektu a vykreslí Gaussovu křivku *Výkon vs. cm/360°* s živými váhami priorit.
-- **Kalibrace Myši (DPI & Polling Rate):** 10cm test skutečného DPI (*DPI Deviation*), test Windows akcelerace myši a živý měřič Polling Rate (Hz).
-- **Převodník her & Hunt: Showdown `attributes.xml` generátor:** Přesné přepočty sensitivity (včetně poměru osy Y) a hotový XML config pro všechny optiky v Hunt: Showdown 1896.
-- **Dlouhodobý pasivní AI profil & lokální AI můstek:** Ukládá detailní telemetrii do `data/` a podporuje načítání nových AI presetů přes `data/ai_preset.json`.
+- **GPU WebGL2 3D Engine (144–240+ FPS, `<1 ms` render):**
+  - Procedurální 3D taktická střelnice v GLSL (anti-aliased mřížka, vzdálenostní pásma `10/20/30 m`, stropní světla, hloubková mlha).
+  - 3D osvětlené cíle (Blinn-Phong + Fresnel rim glow), **3D rozpad na částice**, **3D laserová trasírka**, **3D FPS zbraň s recoil animací a zábleskem** i **3D 3rd-Person postava přes pravé/levé rameno** (Marvel Rivals styl).
+  - Nízkolatenční `desynchronized` kontext + raw `pointerrawupdate` bez VSync zpoždění + okamžitá zpětná vazba pod zaměřovačem (`OVER +° / UNDER -° / CLEAN ms`).
+- **5 ověřených internetových metod hledání sensitivity (plně auto-vyhodnocené):**
+  1. **Auto-PSA (ioStux 4-kroková rychlá i 7-kroková plná `0.50×–1.50× → 0.95×–1.05×`)** — slepé A vs. B bloky vyhodnocené čistě z telemetrie flicků bez subjektivního hádání.
+  2. **TenZ / BardOZ Flick Konvergence** — střídá Pokeball micro-flicky a široké 35–50° flicky pro nalezení rovnováhy.
+  3. **Viscose / Voltaic Biomechanický Range Finder** — slepě otestuje zóny Zápěstí / Hybrid / Paže, změří přímost dráhy a „tension-release“ stabilitu zastavení a určí optimální rozsah (rychlejší pro OW2/Rivals, přesnější pro Hunt).
+  4. **Struth Plynulost → Flick Potvrzení** — najde nejrychlejší tracking bez třesu a doladí ho Center-Reset flicky.
+  5. **Oblivity Slepý Sweep** — náhodně promíchá 5–9 skrytých citlivostí a proloží Gaussovu křivku *Výkon vs. cm/360°* s živými váhami priorit.
+- **Pro Flick Lab & 11 scénářů:** *Center-Reset SpiderShot*, *Sixshot / Gridshot (3 simultánní koule)*, *Pokeball Micro-Precision*, *Multi-Angle Flicks*, *Strafe-Click (Hunt Duel)*, *Létající/Vertikální cíle*, *180° Otočky*, *Tracking*, *Target Switching*, *ADS / Zoom Finder* a *FOV Finder*.
+- **Kalibrace myši (10cm reálné DPI, test akcelerace & živý Polling Rate Hz)**, **WASD pohyb + skok**, **Crosshair editor**, **Osa X vs. Y**, **Dlouhodobý Aimlabs profil (Confidence %)** a **Hunt: Showdown `attributes.xml` generátor**.
 
 ## Požadavky a spuštění
-Vyžaduje pouze **Python 3.9+** (nulové externí knihovny).
+Vyžaduje pouze **Python 3.9+** (nulové externí knihovny). Pro nejnižší možnou latenci doporučeno otevřít v nativním **Chrome / Edge** v režimu **⛶ Celá obrazovka**.
 
-### Windows (nejrychlejší)
-Spusť dvojklikem:
-```bat
-start.bat
-```
-
-### Ručně z terminálu
+### Windows
+Spusť dvojklikem [start.bat](start.bat) nebo z terminálu:
 ```bash
 py server.py 8765
 ```
-Poté otevři v prohlížeči: **http://127.0.0.1:8765**
-
-## Struktura projektu
-- `server.py` – lokální HTTP server + REST API pro ukládání telemetrie a AI presety
-- `start.bat` – spouštěč pro Windows
-- `public/index.html`, `public/styles.css` – rozhraní aplikace
-- `public/js/engine3d.js` – 3D FPS/TPS engine s Pointer Lock, WASD, ADS optikami a vlastním zaměřovačem
-- `public/js/telemetry.js` – záznam trajektorie myši, detekce overshoot/undershoot, X/Y chyb a jitteru
-- `public/js/games.js` – herní yaw konstanty, MDV/Focal Length ADS matematika, DPI poradce a Hunt XML generátor
-- `public/js/adaptive.js` – adaptivní lokální algoritmus, Oblivity Sweep solver, dlouhodobý AI profil a FOV analyzátor
-- `public/js/app.js` – hlavní řadič UI, grafy a synchronizace s lokálním API
+Poté otevři: **http://127.0.0.1:8765**

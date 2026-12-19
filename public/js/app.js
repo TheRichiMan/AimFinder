@@ -22,10 +22,23 @@ import {
   buildChatReport,
   computeLongTermProfile,
 } from './adaptive.js';
+import { METHODS_CATALOG, MethodRunner } from './methods.js';
 
 const DRILL_INFO = {
+  flick_reset: {
+    title: 'Center-Reset Flicks – SpiderShot Pro (24 cílů)',
+    desc: 'Vlajkový test pro flicky: střídá modrý středový cíl a přesně kalibrované úhly (9° micro, 21° střední, 35° široký, 48° extrémní). Dává nejčistší data přestřelení a přímosti dráhy.',
+  },
+  gridshot_6: {
+    title: 'Sixshot / Gridshot – 3 koule najednou (30 s)',
+    desc: 'Na stěně střelnice jsou vždy 3 aktivní 3D koule — znič jednu a okamžitě se objeví další. Měří rychlost řetězení flicků (cíl/s), přesnost a overshoot.',
+  },
+  pokeball_flick: {
+    title: 'Pokeball Micro-Precision Flicks (24 cílů)',
+    desc: 'Malé cíle velikosti hlavy na 24–36 m. Zlatý standard pro mikro-korekce a „tension-release“ zastavení ruky (Hunt: Showdown, Valorant, CS2).',
+  },
   flicks: {
-    title: 'Flicky & Přestřelení (24 cílů)',
+    title: 'Multi-Angle Free Flicks (24 cílů)',
     desc: 'Střídá krátké micro-flicky, střední i široké úhly. Měří trajektorii myši — přesně pozná přestřelení (overshoot), nedostřelení (undershoot) i chybu osy X vs. Y.',
   },
   strafe_click: {
@@ -74,6 +87,7 @@ const appState = {
   targetStyle: 'orb',
   wasdEnabled: false,
   randomizerEnabled: false,
+  showLiveFlickHint: true,
   crosshair: {
     style: 'cross_dot',
     color: '#22d3ee',
@@ -82,7 +96,7 @@ const appState = {
     gap: 5,
     outline: true,
   },
-  drill: 'flicks',
+  drill: 'flick_reset',
   lastSession: null,
   history: [],
   fovRuns: [],
@@ -90,13 +104,20 @@ const appState = {
   activeAiPreset: null,
   dismissedPresetAt: null,
 
+  // Auto-Evaluated Internet Method Runner state
+  method: {
+    runner: null,
+    activeStep: null,
+    lastReport: null,
+  },
+
   // Oblivity Blind Sweep state
   sweep: {
     active: false,
-    queue: [], // shuffled cm360 array
+    queue: [],
     currentIdx: 0,
-    drillType: 'flicks',
-    results: [], // { cm360, drill, metrics }
+    drillType: 'flick_reset',
+    results: [],
     weights: { precision: 70, speed: 55, smoothness: 65, turnComfort: 40 },
     analysis: null,
   },
@@ -117,7 +138,8 @@ const appState = {
 const $ = (id) => document.getElementById(id);
 
 const canvas = $('arenaCanvas');
-const engine = new AimEngine3D(canvas, {
+const hudCanvas = $('hudCanvas');
+const engine = new AimEngine3D(canvas, hudCanvas, {
   onHudUpdate: handleHudUpdate,
   onStateChange: handleEngineStateChange,
   onComplete: handleDrillComplete,
@@ -137,6 +159,7 @@ function showToast(msg) {
 function init() {
   renderGameButtons();
   populateScopes();
+  renderMethodsGrid();
   syncEngineAndUI();
   bindControls();
   bindPollingRatePad();
@@ -218,6 +241,7 @@ function syncEngineAndUI() {
   $('tpsSideField').style.display = appState.pov === 'tps' ? 'block' : 'none';
   $('wasdToggle').checked = appState.wasdEnabled;
   $('randToggle').checked = appState.randomizerEnabled;
+  if ($('liveFlickHintToggle')) $('liveFlickHintToggle').checked = appState.showLiveFlickHint;
 
   // Crosshair UI sync
   $('chStyle').value = appState.crosshair.style;
@@ -274,6 +298,7 @@ function syncEngineAndUI() {
     targetStyle: appState.targetStyle,
     wasdEnabled: appState.wasdEnabled,
     randomizerEnabled: appState.randomizerEnabled,
+    showLiveFlickHint: appState.showLiveFlickHint,
     crosshair: appState.crosshair,
   });
 
@@ -301,6 +326,7 @@ function bindControls() {
 
   $('wasdToggle').addEventListener('change', (e) => { appState.wasdEnabled = e.target.checked; syncEngineAndUI(); });
   $('randToggle').addEventListener('change', (e) => { appState.randomizerEnabled = e.target.checked; syncEngineAndUI(); });
+  $('liveFlickHintToggle')?.addEventListener('change', (e) => { appState.showLiveFlickHint = e.target.checked; syncEngineAndUI(); });
 
   // Crosshair editor controls
   $('chStyle').addEventListener('change', (e) => { appState.crosshair.style = e.target.value; syncEngineAndUI(); });
@@ -383,11 +409,75 @@ function bindControls() {
 
   $('btnStartDrill').addEventListener('click', () => engine.startDrill(appState.drill));
   $('btnResumeDrill').addEventListener('click', () => engine.resumeDrill());
+  $('btnRestartDrill').addEventListener('click', () => engine.restartCurrentDrill());
   $('btnAbortDrill').addEventListener('click', () => {
     if (appState.sweep.active) cancelBlindSweep();
+    else if (appState.method.runner && !appState.method.runner.finished) cancelMethodRunner();
     else engine.abortDrill();
   });
   $('btnNextSweepStep').addEventListener('click', launchCurrentSweepTier);
+  $('btnNextMethodStep').addEventListener('click', launchNextMethodStep);
+  $('btnCancelMethod').addEventListener('click', cancelMethodRunner);
+  $('btnResetMethod').addEventListener('click', async () => {
+    cancelMethodRunner();
+    appState.method.lastReport = null;
+    $('methodResultBox').style.display = 'none';
+    $('methodLogWrap').style.display = 'none';
+    await fetch('/api/method-result/clear', { method: 'POST' }).catch(() => {});
+    showToast('Výsledky metody resetovány.');
+  });
+
+  $('btnResetAll').addEventListener('click', async () => {
+    if (!confirm('Opravdu chceš vymazat všechny uložené testy (historii, analýzu, sweep, FOV i kalibraci) a začít od nuly?')) {
+      return;
+    }
+    if (appState.sweep.active) cancelBlindSweep();
+    else engine.abortDrill();
+
+    appState.lastSession = null;
+    appState.history = [];
+    appState.fovRuns = [];
+    appState.sweep.results = [];
+    appState.sweep.analysis = null;
+    appState.calibration = {
+      mode: null,
+      slowCounts: null,
+      fastCounts: null,
+      distCm: 10,
+      measuredDpi: null,
+      deviationPct: null,
+      accelDiffPct: null,
+      pollingHz: null,
+    };
+
+    await fetch('/api/reset-all', { method: 'POST' }).catch(() => {});
+
+    // Reset UI panels cleanly
+    $('verdictBox').className = 'verdict-box';
+    $('verdictTitle').textContent = 'Zatím nebylo dokončeno žádné kolo';
+    $('verdictNotes').innerHTML =
+      '<li>Všechna předchozí data byla vymazána — můžeš začít čistý nový test.</li>';
+    $('verdictActions').style.display = 'none';
+    $('metricsGrid').innerHTML = '';
+    for (const cid of ['radarCanvas', 'curveCanvas']) {
+      const c = $(cid);
+      if (c) {
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#070b14';
+        ctx.fillRect(0, 0, c.width, c.height);
+      }
+    }
+    $('calResultBox').innerHTML = `Zatím nekalibrováno. Zadané DPI je <strong id="calNominalDpi">${appState.dpi}</strong>.`;
+    $('btnApplyCalDpi').style.display = 'none';
+    $('calLiveCounts').textContent = '0 counts';
+
+    renderLongTermCard();
+    renderSweepChart();
+    renderFovFinder();
+    renderHistoryTab();
+    renderConvertersTab();
+    showToast('Všechna testovací data byla vyčištěna — můžeš zkoušet znovu od nuly!');
+  });
 
   document.querySelectorAll('.tab-btn').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
@@ -415,6 +505,10 @@ function bindControls() {
     syncEngineAndUI();
   });
 
+  $('btnRetrySameDrill').addEventListener('click', () => {
+    engine.startDrill(appState.drill);
+  });
+
   $('btnNextDrill').addEventListener('click', () => {
     const rec = appState.lastSession?.recommendation;
     if (rec?.nextDrillSuggestion && rec.severity === 'good') {
@@ -427,6 +521,14 @@ function bindControls() {
   // Oblivity Blind Sweep controls
   $('btnStartSweep').addEventListener('click', startBlindSweep);
   $('btnCancelSweep').addEventListener('click', cancelBlindSweep);
+  $('btnResetSweep').addEventListener('click', async () => {
+    if (appState.sweep.active) cancelBlindSweep();
+    appState.sweep.results = [];
+    appState.sweep.analysis = null;
+    await fetch('/api/sweep/clear', { method: 'POST' }).catch(() => {});
+    renderSweepChart();
+    showToast('Slepý Sweep byl resetován — můžeš spustit nový.');
+  });
 
   const weightInputs = [
     ['wPrec', 'precision', 'wPrecVal'],
@@ -463,6 +565,19 @@ function bindControls() {
   // Calibration buttons
   $('btnCalSlow').addEventListener('click', () => beginRulerCalibration('slow'));
   $('btnCalFast').addEventListener('click', () => beginRulerCalibration('fast'));
+  $('btnResetCalDpi').addEventListener('click', async () => {
+    appState.calibration.slowCounts = null;
+    appState.calibration.fastCounts = null;
+    appState.calibration.measuredDpi = null;
+    appState.calibration.deviationPct = null;
+    appState.calibration.accelDiffPct = null;
+    $('calResultBox').innerHTML = `Zatím nekalibrováno. Zadané DPI je <strong id="calNominalDpi">${appState.dpi}</strong>.`;
+    $('btnApplyCalDpi').style.display = 'none';
+    $('calLiveCounts').textContent = '0 counts';
+    await fetch('/api/calibration/clear', { method: 'POST' }).catch(() => {});
+    renderConvertersTab();
+    showToast('DPI kalibrace resetována — můžeš měřit znovu.');
+  });
   $('btnApplyCalDpi').addEventListener('click', () => {
     if (appState.calibration.measuredDpi) {
       appState.dpi = appState.calibration.measuredDpi;
@@ -882,33 +997,46 @@ function bindPollingRatePad() {
 }
 
 // ---------- Engine Callbacks ----------
+const _hudCache = {};
+function setHudText(id, val) {
+  if (_hudCache[id] === val) return;
+  _hudCache[id] = val;
+  $(id).textContent = val;
+}
+
 function handleHudUpdate(hud) {
-  if (hud.drill === 'tracking' || hud.drill === 'target_switch') {
-    $('hudProgress').textContent =
-      hud.drill === 'target_switch'
-        ? `Killy: ${hud.targetsCleared} • Zbývá ${hud.remainingSec.toFixed(1)} s`
-        : `Zbývá: ${hud.remainingSec.toFixed(1)} s`;
+  if (hud.drill === 'tracking' || hud.drill === 'target_switch' || hud.drill === 'gridshot_6') {
+    setHudText(
+      'hudProgress',
+      hud.drill === 'target_switch' || hud.drill === 'gridshot_6'
+        ? `Zásahy: ${hud.targetsCleared} • Zbývá ${hud.remainingSec.toFixed(1)} s`
+        : `Zbývá: ${hud.remainingSec.toFixed(1)} s`
+    );
   } else {
-    $('hudProgress').textContent = `Cíle: ${hud.targetsCleared} / ${hud.targetQuota}`;
+    setHudText('hudProgress', `Cíle: ${hud.targetsCleared} / ${hud.targetQuota}`);
   }
-  $('hudFov').textContent = `${hud.currentHfov.toFixed(0)}°`;
-  $('hudYaw').textContent = `${Math.round(hud.yawDeg)}°`;
+  setHudText('hudFov', `${hud.currentHfov.toFixed(0)}°`);
+  setHudText('hudYaw', `${Math.round(hud.yawDeg)}°`);
+  if (hud.fps > 0) {
+    setHudText('hudFpsBadge', `${hud.fps} FPS (${hud.renderMs.toFixed(1)} ms)`);
+  }
 
   if (hud.blindMode) {
     $('hudSensBadge').classList.add('blind');
-    $('hudSens').textContent = `??? (${hud.blindLabel})`;
+    setHudText('hudSens', `??? (${hud.blindLabel})`);
   } else {
     $('hudSensBadge').classList.remove('blind');
-    $('hudSens').textContent = `${hud.effectiveCm360.toFixed(1)} cm/360°`;
+    setHudText('hudSens', `${hud.effectiveCm360.toFixed(1)} cm/360°`);
   }
 
-  const adsBadge = $('hudAdsBadge');
-  if (hud.isADS) {
-    adsBadge.textContent = `ADS ${appState.zoomFactor}× (${appState.adsMultiplier.toFixed(2)}×)`;
-    adsBadge.classList.add('ads-active');
-  } else {
-    adsBadge.textContent = 'Hipfire';
-    adsBadge.classList.remove('ads-active');
+  const adsText = hud.isADS
+    ? `ADS ${appState.zoomFactor}× (${appState.adsMultiplier.toFixed(2)}×)`
+    : 'Hipfire';
+  if (_hudCache.ads !== adsText) {
+    _hudCache.ads = adsText;
+    const adsBadge = $('hudAdsBadge');
+    adsBadge.textContent = adsText;
+    adsBadge.classList.toggle('ads-active', hud.isADS);
   }
 }
 
@@ -919,24 +1047,32 @@ function handleEngineStateChange(state) {
   } else if (state === 'paused') {
     overlay.classList.remove('hidden');
     $('overlayTitle').textContent = 'Test pozastaven';
-    $('overlayDesc').textContent = 'Klikni na Pokračovat pro návrat do 3D arény, nebo Ukončit.';
+    $('overlayDesc').textContent = 'Můžeš pokračovat, restartovat kolo od začátku (klávesa R), nebo ukončit.';
     $('btnStartDrill').style.display = 'none';
     $('btnNextSweepStep').style.display = 'none';
+    $('btnNextMethodStep').style.display = 'none';
     $('btnResumeDrill').style.display = 'inline-flex';
+    $('btnRestartDrill').style.display = 'inline-flex';
     $('btnAbortDrill').style.display = 'inline-flex';
-  } else if (!appState.sweep.active) {
+  } else if (!appState.sweep.active && !(appState.method.runner && !appState.method.runner.finished)) {
     overlay.classList.remove('hidden');
-    const info = DRILL_INFO[appState.drill] || DRILL_INFO.flicks;
+    const info = DRILL_INFO[appState.drill] || DRILL_INFO.flick_reset;
     $('overlayTitle').textContent = info.title;
     $('overlayDesc').textContent = info.desc;
     $('btnStartDrill').style.display = 'inline-flex';
     $('btnNextSweepStep').style.display = 'none';
+    $('btnNextMethodStep').style.display = 'none';
     $('btnResumeDrill').style.display = 'none';
+    $('btnRestartDrill').style.display = 'none';
     $('btnAbortDrill').style.display = 'none';
   }
 }
 
 async function handleDrillComplete(summary) {
+  if (summary.blindMode && appState.method.runner && !appState.method.runner.finished) {
+    await handleMethodStepFinished(summary);
+    return;
+  }
   if (summary.blindMode && appState.sweep.active) {
     await handleBlindTierFinished(summary);
     return;
@@ -1050,6 +1186,15 @@ async function loadServerState() {
   } catch {}
   renderFovFinder();
 
+  try {
+    const mRes = await fetch('/api/method-result');
+    const mData = await mRes.json();
+    if (mData.methodResult) {
+      appState.method.lastReport = mData.methodResult;
+      renderMethodReport(mData.methodResult);
+    }
+  } catch {}
+
   await pollAiPreset(false);
 }
 
@@ -1063,6 +1208,7 @@ async function loadHistory() {
 }
 
 async function pollAiPreset(manual = false) {
+  if (!manual && engine.state === 'running') return; // Never interrupt active aiming loop!
   try {
     const res = await fetch('/api/ai-preset');
     const data = await res.json();
@@ -1159,15 +1305,19 @@ function renderAnalysisTab(session) {
     }
     grid.innerHTML = tiles.join('');
   } else {
-    grid.innerHTML = [
+    const tiles = [
       tile('Přesnost', `${m.accuracyPct}%`, `${m.hitShots}/${m.totalShots} ran`, '#34d399'),
       tile('Přestřelení', `${m.overshootRatePct}%`, `prům. +${m.avgOvershootDeg}°`, m.overshootRatePct > 40 ? '#fb7185' : '#e2e8f0'),
       tile('Nedostřelení', `${m.undershootRatePct}%`, `prům. -${m.avgUndershootDeg}°`, m.undershootRatePct > 40 ? '#fbbf24' : '#e2e8f0'),
-      tile('Chyba X / Y', `${m.avgAbsErrXDeg || 0}° / ${m.avgAbsErrYDeg || 0}°`, 'horiz. vs vertik.', '#22d3ee'),
-      tile('Prům. TTK', `${m.avgTtkMs} ms`, `1. klik ${m.avgFirstClickMs} ms`, '#c084fc'),
-      tile('Mikrokorekce', `${m.avgMicroCorrections}`, `čisté ${m.cleanRatePct}%`, '#38bdf8'),
+      tile('Stabilita stopu', `${m.stoppingStability ?? '-'}`, `přímost dráhy ${m.pathStraightnessPct ?? '-'}%`, '#22d3ee'),
+      tile('Prvotní flick', `${m.initialFlickAccPct ?? '-'}%`, `mikrokorekce ${m.avgMicroCorrections}`, '#38bdf8'),
+      tile('Chyba X / Y', `${m.avgAbsErrXDeg || 0}° / ${m.avgAbsErrYDeg || 0}°`, `TTK ${m.avgTtkMs} ms`, '#c084fc'),
       tile('Skóre kola', `${m.score}/100`, `${session.config.cm360} cm/360°`, '#fbbf24'),
-    ].join('');
+    ];
+    if (drill === 'gridshot_6') {
+      tiles.unshift(tile('Rychlost', `${m.targetsPerSec || 0}/s`, `${m.targetsHit} zásahů`, '#fbbf24'));
+    }
+    grid.innerHTML = tiles.join('');
   }
 
   drawRadarChart(session);
@@ -1460,6 +1610,246 @@ function renderHistoryTab() {
       showToast(`Obnoveno nastavení z kola #${list.length - idx}`);
     });
     tbody.appendChild(tr);
+  });
+}
+
+// ---------- Auto-Evaluated Internet Sensitivity Methods UI & Runner ----------
+function renderMethodsGrid() {
+  const grid = $('methodsGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  const activeId = appState.method.runner && !appState.method.runner.finished ? appState.method.runner.methodId : null;
+
+  for (const m of Object.values(METHODS_CATALOG)) {
+    const card = document.createElement('div');
+    card.className = `method-card ${activeId === m.id ? 'active' : ''}`;
+    card.innerHTML = `
+      <div>
+        <h4>${m.name}</h4>
+        <span class="m-badge">${m.badge}</span>
+        <p style="margin-top:7px;">${m.description}</p>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
+        <span style="font-size:11px; color:#64748b;">${m.author}</span>
+        <button class="btn btn-purple btn-sm" data-start-method="${m.id}">Spustit metodu</button>
+      </div>
+    `;
+    grid.appendChild(card);
+  }
+
+  // Shortcut card for Method 5: Oblivity Blind Sweep
+  const obCard = document.createElement('div');
+  obCard.className = 'method-card';
+  obCard.innerHTML = `
+    <div>
+      <h4>Oblivity Slepý Sweep (Spektrum + Křivka)</h4>
+      <span class="m-badge">~3.5 min • Nulové placebo</span>
+      <p style="margin-top:7px;">Náhodně promíchá 5–9 skrytých citlivostí v celém spektru, proloží Gaussovu křivku Výkon vs. cm/360° a umožní živě měnit váhy priorit (Hunt vs. OW2/Rivals).</p>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
+      <span style="font-size:11px; color:#64748b;">Oblivity Steam Methodology</span>
+      <button class="btn btn-amber btn-sm" id="btnJumpToSweep">Otevřít Sweep</button>
+    </div>
+  `;
+  grid.appendChild(obCard);
+
+  grid.querySelectorAll('[data-start-method]').forEach((btn) => {
+    btn.addEventListener('click', () => startInternetMethod(btn.dataset.startMethod));
+  });
+  $('btnJumpToSweep')?.addEventListener('click', () => switchTab('sweep'));
+}
+
+function startInternetMethod(methodId) {
+  if (appState.sweep.active) cancelBlindSweep();
+  const runner = new MethodRunner(methodId, {
+    cm360: appState.cm360,
+    baseCm360: appState.cm360,
+    mousepadCm: appState.mousepadCm,
+    dpi: appState.dpi,
+  });
+  appState.method.runner = runner;
+  appState.method.activeStep = null;
+  $('btnCancelMethod').style.display = 'inline-flex';
+  renderMethodsGrid();
+  launchNextMethodStep();
+}
+
+function launchNextMethodStep() {
+  const runner = appState.method.runner;
+  if (!runner || runner.finished) return;
+  const step = runner.getNextStep();
+  if (!step) return;
+  appState.method.activeStep = step;
+
+  $('hudSensBadge').classList.add('blind');
+  $('hudSens').textContent = `??? (${step.label})`;
+  $('btnNextMethodStep').style.display = 'none';
+
+  engine.startDrill(step.drill, {
+    blindMode: true,
+    blindCm360: step.blindCm360,
+    blindLabel: `${step.stepNum}/${step.totalSteps}`,
+    targetQuota: step.quota,
+    durationSec: step.durationSec,
+  });
+}
+
+function cancelMethodRunner() {
+  if (appState.method.runner) {
+    appState.method.runner = null;
+    appState.method.activeStep = null;
+  }
+  $('btnCancelMethod').style.display = 'none';
+  $('btnNextMethodStep').style.display = 'none';
+  $('hudSensBadge').classList.remove('blind');
+  engine.abortDrill();
+  renderMethodsGrid();
+  syncEngineAndUI();
+}
+
+async function handleMethodStepFinished(summary) {
+  const runner = appState.method.runner;
+  const step = appState.method.activeStep;
+  if (!runner || !step) return;
+
+  const { roundSummary } = runner.recordStepResult(step, summary.metrics);
+  renderMethodProgressTable(runner);
+
+  if (!runner.finished) {
+    const nextStep = runner.getNextStep();
+    $('arenaOverlay').classList.remove('hidden');
+    $('overlayTitle').textContent = `${step.label} — hotovo!`;
+    $('overlayDesc').textContent = `${roundSummary} Další krok (${nextStep.stepNum}/${nextStep.totalSteps}): ${nextStep.instruction}`;
+    $('btnStartDrill').style.display = 'none';
+    $('btnNextSweepStep').style.display = 'none';
+    $('btnResumeDrill').style.display = 'none';
+    $('btnRestartDrill').style.display = 'none';
+    $('btnNextMethodStep').style.display = 'inline-flex';
+    $('btnNextMethodStep').textContent = `Spustit krok ${nextStep.stepNum}/${nextStep.totalSteps}: ${nextStep.label}`;
+    $('btnAbortDrill').style.display = 'inline-flex';
+    return;
+  }
+
+  // Entire internet method completed!
+  const report = runner.finalReport;
+  appState.method.lastReport = report;
+  $('btnCancelMethod').style.display = 'none';
+  $('btnNextMethodStep').style.display = 'none';
+  $('hudSensBadge').classList.remove('blind');
+  renderMethodsGrid();
+  syncEngineAndUI();
+  renderMethodReport(report);
+  switchTab('methods');
+
+  await fetch('/api/method-result', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...report,
+      game: appState.game,
+      pov: appState.pov,
+      fov: appState.fov,
+      dpi: appState.dpi,
+    }),
+  }).catch(() => {});
+
+  showToast(`Metoda dokončena! Nalezené optimum: ${report.optimalCm360} cm/360°`);
+}
+
+function renderMethodProgressTable(runner) {
+  const wrap = $('methodLogWrap');
+  const thead = $('methodTableHead');
+  const tbody = $('methodTableBody');
+  if (!wrap || !thead || !tbody) return;
+
+  if (runner.methodId === 'psa_fast' || runner.methodId === 'psa_full') {
+    if (!runner.psaHistory.length) return;
+    wrap.style.display = 'block';
+    thead.innerHTML = '<tr><th>Kolo</th><th>Základ</th><th>Nižší (A/B)</th><th>Vyšší (A/B)</th><th>Vítěz → Nový základ</th></tr>';
+    tbody.innerHTML = runner.psaHistory
+      .map(
+        (r) =>
+          `<tr><td>#${r.round}</td><td>${r.oldBaseCm} cm</td><td>${r.lowCm} cm (${r.lowScore})</td><td>${r.highCm} cm (${r.highScore})</td><td class="num">${r.newBaseCm} cm</td></tr>`
+      )
+      .join('');
+  } else if (runner.methodId === 'tenz_flick') {
+    if (!runner.tenzHistory.length) return;
+    wrap.style.display = 'block';
+    thead.innerHTML = '<tr><th>Cyklus</th><th>Test cm/360°</th><th>Micro Over/Under</th><th>Wide Over/Under</th><th>Skóre</th><th>Další cm/360°</th></tr>';
+    tbody.innerHTML = runner.tenzHistory
+      .map(
+        (r) =>
+          `<tr><td>#${r.cycle}</td><td class="num">${r.cm360} cm</td><td>${r.microOver}% / ${r.microUnder}%</td><td>${r.wideOver}% / ${r.wideUnder}%</td><td>${r.pairScore}</td><td class="num">${r.nextCm} cm</td></tr>`
+      )
+      .join('');
+  } else if (runner.methodId === 'viscose_range') {
+    if (!runner.viscoseResults.length) return;
+    wrap.style.display = 'block';
+    thead.innerHTML = '<tr><th>Zóna</th><th>cm/360°</th><th>Přesnost</th><th>Přímost dráhy</th><th>Stabilita stopu</th><th>TTK</th><th>Skóre</th></tr>';
+    tbody.innerHTML = runner.viscoseResults
+      .map(
+        (r) =>
+          `<tr><td><strong>${r.zoneName}</strong></td><td class="num">${r.cm360} cm</td><td>${r.accuracyPct}%</td><td>${r.straightnessPct}%</td><td>${r.stoppingStability}/100</td><td>${r.ttkMs} ms</td><td class="num" style="color:#fbbf24;">${r.score}</td></tr>`
+      )
+      .join('');
+  } else if (runner.methodId === 'struth_smooth') {
+    const rows = [...runner.struthTrackResults, ...runner.struthFlickResults];
+    if (!rows.length) return;
+    wrap.style.display = 'block';
+    thead.innerHTML = '<tr><th>Fáze</th><th>cm/360°</th><th>Metrika</th><th>Skóre</th></tr>';
+    tbody.innerHTML = rows
+      .map(
+        (r) =>
+          `<tr><td>${r.phase}</td><td class="num">${r.cm360} cm</td><td>${
+            r.phase === 'Tracking'
+              ? `Na cíli ${r.timeOnTargetPct}% • Třes ${r.jitterIndex}`
+              : `Přesnost ${r.accuracyPct}% • Over ${r.overshootPct}% • ${r.ttkMs} ms`
+          }</td><td class="num" style="color:#fbbf24;">${r.score}</td></tr>`
+      )
+      .join('');
+  }
+}
+
+function renderMethodReport(report) {
+  const box = $('methodResultBox');
+  if (!box || !report) return;
+  const huntS = cm360ToGameSens(report.optimalCm360, appState.dpi, 'hunt');
+  const ow2S = cm360ToGameSens(report.optimalCm360, appState.dpi, 'ow2');
+  const mrS = cm360ToGameSens(report.optimalCm360, appState.dpi, 'rivals');
+
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div style="max-width:740px;">
+        <div style="font-size:11px; text-transform:uppercase; color:#c084fc; font-weight:700;">${report.methodName} — Auto-AI Výsledek</div>
+        <strong style="font-size:17px; color:#34d399;">${report.headline}</strong>
+        <p style="margin:5px 0; font-size:13px;">${report.summary}</p>
+        <div style="font-size:12px; color:#7dd3fc; font-weight:700; margin-top:4px;">
+          Při ${appState.dpi} DPI → Hunt 1896: ${huntS.toFixed(3)} • Overwatch 2: ${ow2S.toFixed(3)} • Marvel Rivals: ${mrS.toFixed(3)}
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <button class="btn btn-emerald btn-sm" id="btnApplyMethodOpt">Nastavit ${report.optimalCm360} cm/360°</button>
+        <button class="btn btn-ghost btn-sm" id="btnApplyMethodFast">Rychlejší konec (${report.rangeMinCm} cm – OW2/MR)</button>
+        <button class="btn btn-ghost btn-sm" id="btnApplyMethodSlow">Přesnější konec (${report.rangeMaxCm} cm – Hunt)</button>
+      </div>
+    </div>
+  `;
+  $('btnApplyMethodOpt').addEventListener('click', () => {
+    appState.cm360 = report.optimalCm360;
+    syncEngineAndUI();
+    showToast(`Aplikováno optimum metody: ${report.optimalCm360} cm/360°`);
+  });
+  $('btnApplyMethodFast').addEventListener('click', () => {
+    appState.cm360 = report.rangeMinCm;
+    syncEngineAndUI();
+    showToast(`Nastaven rychlejší konec rozsahu: ${report.rangeMinCm} cm/360°`);
+  });
+  $('btnApplyMethodSlow').addEventListener('click', () => {
+    appState.cm360 = report.rangeMaxCm;
+    syncEngineAndUI();
+    showToast(`Nastaven přesnější konec rozsahu: ${report.rangeMaxCm} cm/360°`);
   });
 }
 

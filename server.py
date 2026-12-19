@@ -29,6 +29,7 @@ AI_PRESET_FILE = DATA_DIR / "ai_preset.json"
 FOV_STUDY_FILE = DATA_DIR / "fov_study.json"
 SWEEP_FILE = DATA_DIR / "sweep_latest.json"
 CALIBRATION_FILE = DATA_DIR / "calibration.json"
+METHOD_FILE = DATA_DIR / "method_latest.json"
 
 PORT = int(os.environ.get("SENS_FINDER_PORT", "8765"))
 
@@ -136,6 +137,11 @@ class SensFinderHandler(http.server.SimpleHTTPRequestHandler):
             self._send_json(200, {"calibration": cal})
             return
 
+        if path == "/api/method-result":
+            mr = read_json(METHOD_FILE, None)
+            self._send_json(200, {"methodResult": mr})
+            return
+
         return super().do_GET()
 
     def do_POST(self):
@@ -223,6 +229,8 @@ class SensFinderHandler(http.server.SimpleHTTPRequestHandler):
 
         if path == "/api/history/clear":
             write_json(HISTORY_FILE, [])
+            if LATEST_FILE.exists():
+                LATEST_FILE.unlink()
             self._send_json(200, {"ok": True})
             return
 
@@ -232,10 +240,43 @@ class SensFinderHandler(http.server.SimpleHTTPRequestHandler):
             self._send_json(200, {"ok": True, "savedTo": str(SWEEP_FILE)})
             return
 
+        if path == "/api/sweep/clear":
+            if SWEEP_FILE.exists():
+                SWEEP_FILE.unlink()
+            self._send_json(200, {"ok": True})
+            return
+
         if path == "/api/calibration":
             payload["savedAt"] = datetime.now().isoformat()
             write_json(CALIBRATION_FILE, payload)
             self._send_json(200, {"ok": True, "savedTo": str(CALIBRATION_FILE)})
+            return
+
+        if path == "/api/calibration/clear":
+            if CALIBRATION_FILE.exists():
+                CALIBRATION_FILE.unlink()
+            self._send_json(200, {"ok": True})
+            return
+
+        if path == "/api/method-result":
+            payload["savedAt"] = datetime.now().isoformat()
+            write_json(METHOD_FILE, payload)
+            self._send_json(200, {"ok": True, "savedTo": str(METHOD_FILE)})
+            return
+
+        if path == "/api/method-result/clear":
+            if METHOD_FILE.exists():
+                METHOD_FILE.unlink()
+            self._send_json(200, {"ok": True})
+            return
+
+        if path == "/api/reset-all":
+            write_json(HISTORY_FILE, [])
+            write_json(FOV_STUDY_FILE, {"runs": []})
+            for f in (LATEST_FILE, SWEEP_FILE, CALIBRATION_FILE, METHOD_FILE):
+                if f.exists():
+                    f.unlink()
+            self._send_json(200, {"ok": True})
             return
 
         self._send_json(404, {"ok": False, "error": "Unknown endpoint"})

@@ -23,6 +23,7 @@
       </div>
       <button class="btn btn-ghost btn-sm" id="btnCheckAiPreset">Zkontrolovat AI návrh</button>
       <button class="btn btn-purple btn-sm" id="btnCopyReport">Shrnutí pro AI chat</button>
+      <button class="btn btn-ghost btn-sm" id="btnResetAll" title="Smaže historii, sweep a kalibraci pro čistý nový start">↻ Čistý reset</button>
     </div>
   </header>
 
@@ -101,6 +102,14 @@
             <small>KovaaK’s trénink adaptace motoriky</small>
           </label>
           <input type="checkbox" id="randToggle" />
+        </div>
+
+        <div class="toggle-row">
+          <label for="liveFlickHintToggle">
+            Živé hlášky po flicku (OVER/UNDER)
+            <small>Okamžitá zpětná vazba pod zaměřovačem</small>
+          </label>
+          <input type="checkbox" id="liveFlickHintToggle" checked />
         </div>
 
         <!-- Crosshair Editor -->
@@ -223,31 +232,43 @@
       </div>
 
       <div class="card">
-        <div class="card-title">3. Režim testu (8 drillů)</div>
+        <div class="card-title">3. Pro Flick Lab &amp; Tréninkové drilly</div>
         <div class="drill-list" id="drillList">
-          <button class="drill-btn active" data-drill="flicks">
-            <strong>Flicky &amp; Přestřelení (24 cílů)</strong>
-            <small>Krátké, střední i široké flicky (overshoot vs. undershoot)</small>
+          <button class="drill-btn active" data-drill="flick_reset">
+            <strong><span>Center-Reset Flicks – SpiderShot (24)</span><span class="tag-new">Top Flick</span></strong>
+            <small>Střed → přesný úhel (9°/21°/35°/48°) → střed. Nejčistší test flicků</small>
+          </button>
+          <button class="drill-btn" data-drill="gridshot_6">
+            <strong><span>Sixshot / Gridshot – 3 koule (30 s)</span><span class="tag-new">Rychlé</span></strong>
+            <small>3 aktivní 3D cíle najednou na stěně — řetězení rychlých flicků</small>
+          </button>
+          <button class="drill-btn" data-drill="pokeball_flick">
+            <strong><span>Pokeball Micro-Precision (24 cílů)</span><span class="tag-new">Hlavy</span></strong>
+            <small>Malé cíle velikosti hlavy (24–36 m) pro mikro-korekce (Hunt/Val)</small>
+          </button>
+          <button class="drill-btn" data-drill="flicks">
+            <strong>Multi-Angle Free Flicks (24 cílů)</strong>
+            <small>Volné po sobě jdoucí flicky napříč krátkými i širokými úhly</small>
           </button>
           <button class="drill-btn" data-drill="strafe_click">
-            <strong><span>Strafe-Click – Hunt Duel (20 cílů)</span><span class="tag-new">Nové</span></strong>
-            <small>Pohybující se postava – click-timing na hlavu při strafu</small>
+            <strong>Strafe-Click – Hunt Duel (20 cílů)</strong>
+            <small>Pohybující se 3D silueta – click-timing na zlatou hlavu</small>
+          </button>
+          <button class="drill-btn" data-drill="aerial">
+            <strong>Létající / Vertikální Flicky (20 cílů)</strong>
+            <small>Test osy Y (Pharah, Echo, Iron Man, Spider-Man)</small>
+          </button>
+          <button class="drill-btn" data-drill="turn180">
+            <strong>180° Otočky &amp; Podložka (12 cílů)</strong>
+            <small>Rychlé 180° flicky za záda a kontrola prostoru podložky</small>
           </button>
           <button class="drill-btn" data-drill="tracking">
             <strong>Tracking – Pohyblivý cíl (22 s)</strong>
             <small>Odhalí třes (moc rychlá) nebo zaostávání (moc pomalá)</small>
           </button>
           <button class="drill-btn" data-drill="target_switch">
-            <strong><span>Target Switching – 3 cíle (26 s)</span><span class="tag-new">Nové</span></strong>
+            <strong>Target Switching – 3 cíle (26 s)</strong>
             <small>OW2 / Marvel Rivals styl: znič cíl paprskem a hned přepni</small>
-          </button>
-          <button class="drill-btn" data-drill="aerial">
-            <strong><span>Létající / Vertikální cíle (20 cílů)</span><span class="tag-new">Nové</span></strong>
-            <small>Test osy Y (Pharah, Echo, Iron Man, Spider-Man)</small>
-          </button>
-          <button class="drill-btn" data-drill="turn180">
-            <strong>180° Otočky &amp; Podložka (12 cílů)</strong>
-            <small>Rychlé otočky za záda a kontrola prostoru podložky</small>
           </button>
           <button class="drill-btn" data-drill="ads">
             <strong>ADS / Zoom Finder (20 cílů)</strong>
@@ -263,9 +284,10 @@
 
     <!-- Main Right Column -->
     <section class="main-col">
-      <!-- 3D Aim Arena -->
+      <!-- 3D WebGL2 Aim Arena + Crisp 2D HUD Layer -->
       <div class="arena-wrap" id="arenaWrap">
         <canvas id="arenaCanvas"></canvas>
+        <canvas id="hudCanvas"></canvas>
 
         <div class="arena-hud-top">
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -275,6 +297,7 @@
             <div class="hud-badge" id="hudFlagsBadge" style="display:none; color:#34d399;"></div>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
+            <div class="hud-badge" id="hudFpsBadge" style="color:#34d399;">-- FPS</div>
             <div class="hud-badge" id="hudAdsBadge">Hipfire</div>
             <div class="hud-badge" id="hudYaw">0°</div>
             <button class="btn btn-ghost btn-sm" id="btnFullscreen" title="Celá obrazovka (přesné FOV monitoru)">⛶ Celá obrazovka</button>
@@ -289,7 +312,9 @@
           <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
             <button class="btn btn-primary" id="btnStartDrill">Spustit test (Lock myši)</button>
             <button class="btn btn-amber" id="btnNextSweepStep" style="display:none;">Spustit další slepé kolo</button>
+            <button class="btn btn-purple" id="btnNextMethodStep" style="display:none;">Spustit další krok metody</button>
             <button class="btn btn-emerald" id="btnResumeDrill" style="display:none;">Pokračovat v testu</button>
+            <button class="btn btn-primary" id="btnRestartDrill" style="display:none;">↻ Restartovat kolo (R)</button>
             <button class="btn btn-ghost" id="btnAbortDrill" style="display:none;">Ukončit</button>
           </div>
           <div class="hint-bar">
@@ -305,7 +330,8 @@
       <!-- Bottom Tabs Panel -->
       <div class="card">
         <div class="tabs">
-          <button class="tab-btn active" data-tab="analysis">Analýza &amp; AI Profil</button>
+          <button class="tab-btn active" data-tab="methods">Metody hledání sens (Auto-AI)</button>
+          <button class="tab-btn" data-tab="analysis">Analýza &amp; AI Profil</button>
           <button class="tab-btn" data-tab="sweep">Slepý Sweep (Oblivity)</button>
           <button class="tab-btn" data-tab="calibration">Kalibrace Myši (DPI &amp; Hz)</button>
           <button class="tab-btn" data-tab="converters">Převodník Her &amp; Hunt XML</button>
@@ -313,8 +339,35 @@
           <button class="tab-btn" data-tab="history">Historie (<span id="historyCount">0</span>)</button>
         </div>
 
+        <!-- TAB 0: Auto-Evaluated Internet Sensitivity Methods -->
+        <div class="tab-panel active" id="tab-methods">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <div>
+              <strong>Ověřené internetové metody hledání sensitivity — plně automaticky vyhodnocené</strong>
+              <p style="margin:2px 0 0; color:var(--muted); font-size:12px;">
+                Vyber si metodu (PSA, TenZ/BardOZ, Viscose/Voltaic nebo Struth). Aplikace tě provede slepými koly a sama z telemetrie flicků vypočítá vítěze — bez subjektivního hádání!
+              </p>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-ghost btn-sm" id="btnCancelMethod" style="display:none;">Zrušit běžící metodu</button>
+              <button class="btn btn-ghost btn-sm" id="btnResetMethod">↻ Resetovat výsledky metody</button>
+            </div>
+          </div>
+
+          <div class="methods-grid" id="methodsGrid"></div>
+
+          <div class="advisor-box" id="methodResultBox" style="display:none;"></div>
+          <div id="methodLogWrap" style="display:none; overflow-x:auto; margin-top:10px;">
+            <div class="card-title">Průběh vyhodnocení krok po kroku</div>
+            <table>
+              <thead id="methodTableHead"></thead>
+              <tbody id="methodTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
         <!-- TAB 1: Analysis & Long-term AI Profile -->
-        <div class="tab-panel active" id="tab-analysis">
+        <div class="tab-panel" id="tab-analysis">
           <div class="longterm-card" id="longTermCard" style="display:none;">
             <div>
               <div style="font-size:11px; text-transform:uppercase; color:var(--blue); font-weight:700;">Dlouhodobý pasivní AI Profil (Aimlabs agregace)</div>
@@ -340,7 +393,8 @@
             </div>
             <div class="verdict-actions" id="verdictActions" style="display:none;">
               <button class="btn btn-emerald" id="btnApplyLocalRec">Aplikovat doporučení</button>
-              <button class="btn btn-ghost btn-sm" id="btnNextDrill">Spustit další kolo</button>
+              <button class="btn btn-primary btn-sm" id="btnRetrySameDrill">↻ Zkusit kolo znovu</button>
+              <button class="btn btn-ghost btn-sm" id="btnNextDrill">Spustit další doporučený test</button>
             </div>
           </div>
 
@@ -367,9 +421,10 @@
                 Aplikace skryje číslo citlivosti, v náhodném pořadí prostřídá celé spektrum cm/360° a vykreslí křivku tvého reálného výkonu.
               </p>
             </div>
-            <div style="display:flex; gap:8px;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button class="btn btn-amber btn-sm" id="btnStartSweep">Spustit slepý Sweep</button>
               <button class="btn btn-ghost btn-sm" id="btnCancelSweep" style="display:none;">Zrušit Sweep</button>
+              <button class="btn btn-ghost btn-sm" id="btnResetSweep">↻ Resetovat Sweep</button>
             </div>
           </div>
 
@@ -393,7 +448,10 @@
             <div>
               <label style="font-size:11px; color:var(--muted);">Typ testu ve sweepu</label>
               <select id="sweepDrillType">
-                <option value="flicks">Flicky (14 cílů / úroveň)</option>
+                <option value="flick_reset" selected>Center-Reset SpiderShot (12 cílů / úroveň – top pro flicky)</option>
+                <option value="pokeball_flick">Pokeball Micro-Precision (12 cílů / úroveň)</option>
+                <option value="gridshot_6">Sixshot 3-cíl Speed Flicks (15 s / úroveň)</option>
+                <option value="flicks">Volné Flicky (14 cílů / úroveň)</option>
                 <option value="strafe_click">Strafe-Click – Hunt (12 cílů / úroveň)</option>
                 <option value="tracking">Tracking (14 s / úroveň)</option>
                 <option value="target_switch">Target Switching (15 s / úroveň)</option>
@@ -457,6 +515,7 @@
               <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
                 <button class="btn btn-primary btn-sm" id="btnCalSlow">Krok 1: Pomalý přejezd (změřit DPI)</button>
                 <button class="btn btn-ghost btn-sm" id="btnCalFast">Krok 2: Rychlý přejezd zpět (test akcelerace)</button>
+                <button class="btn btn-ghost btn-sm" id="btnResetCalDpi">↻ Reset DPI</button>
               </div>
               <div class="advisor-box" id="calResultBox" style="margin-top:12px;">
                 Zatím nekalibrováno. Zadané DPI je <strong id="calNominalDpi">1600</strong>.
