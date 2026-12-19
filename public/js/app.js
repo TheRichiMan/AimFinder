@@ -25,6 +25,18 @@ import {
 import { METHODS_CATALOG, MethodRunner } from './methods.js';
 
 const DRILL_INFO = {
+  hunt_peek: {
+    title: 'Hunt: Showdown 1896 — Bayou Quick-Peek & ADS (18 cílů)',
+    desc: 'Skutečné 3D kryty na střelnici — lovci vykukují zpoza barikád (včetně crouch-peeků). Drž pravé tlačítko pro Iron Sights / Deadeye ADS a trefuj zlaté hlavy jedním čistým výstřelem!',
+  },
+  ow2_duel: {
+    title: 'Overwatch 2 / Marvel Rivals — Fast AD-Strafe + Dash (20 cílů)',
+    desc: 'Bezsetrvačné přepínání směru (AD-strafe), náhlé úskoky/blinky a skoky přesně jako duely Cassidy / Ashe / Hela proti Tracer, Genjimu nebo Psylocke.',
+  },
+  flank_flick: {
+    title: 'Flank & Air Ambush — 180° / Air (16 cílů)',
+    desc: 'Střídá čelní souboj, náhlý flank 95–180° za tvými zády (žlutá šipka) a létajícího hrdinu vysoko nad horizontem (Pharah / Echo / Iron Man).',
+  },
   flick_reset: {
     title: 'Center-Reset Flicks – SpiderShot Pro (24 cílů)',
     desc: 'Vlajkový test pro flicky: střídá modrý středový cíl a přesně kalibrované úhly (9° micro, 21° střední, 35° široký, 48° extrémní). Dává nejčistší data přestřelení a přímosti dráhy.',
@@ -96,7 +108,7 @@ const appState = {
     gap: 5,
     outline: true,
   },
-  drill: 'flick_reset',
+  drill: 'hunt_peek',
   lastSession: null,
   history: [],
   fovRuns: [],
@@ -158,6 +170,7 @@ function showToast(msg) {
 // ---------- Init ----------
 function init() {
   renderGameButtons();
+  renderArchetypes();
   populateScopes();
   renderMethodsGrid();
   syncEngineAndUI();
@@ -165,6 +178,42 @@ function init() {
   bindPollingRatePad();
   loadServerState();
   setInterval(pollAiPreset, 3000);
+}
+
+function renderArchetypes() {
+  const field = $('archetypeField');
+  const list = $('archetypeList');
+  if (!field || !list) return;
+  const g = GAMES[appState.game];
+  if (!g?.archetypes?.length) {
+    field.style.display = 'none';
+    return;
+  }
+  field.style.display = 'block';
+  list.innerHTML = '';
+  for (const a of g.archetypes) {
+    const btn = document.createElement('button');
+    btn.className = `arch-btn ${appState.drill === a.drill && appState.scopeId === a.scopeId ? 'active' : ''}`;
+    btn.textContent = a.name;
+    btn.addEventListener('click', () => {
+      appState.pov = a.pov;
+      appState.fov = a.fov;
+      appState.scopeId = a.scopeId;
+      const sc = g.scopes.find((s) => s.id === a.scopeId);
+      if (sc) {
+        appState.zoomFactor = sc.zoom;
+        appState.adsMultiplier = Number(computeMdvMultiplier(appState.fov, appState.zoomFactor, appState.mdvPercent).toFixed(3));
+      }
+      appState.drill = a.drill;
+      appState.wasdEnabled = Boolean(a.wasd);
+      appState.targetStyle = a.targetStyle || 'humanoid';
+      populateScopes();
+      renderArchetypes();
+      syncEngineAndUI();
+      showToast(`Preset: ${a.name}`);
+    });
+    list.appendChild(btn);
+  }
 }
 
 function renderGameButtons() {
@@ -190,12 +239,22 @@ function selectGame(gameId) {
   appState.zoomFactor = scope ? scope.zoom : 1.25;
   appState.adsMultiplier = Number(computeMdvMultiplier(appState.fov, appState.zoomFactor, appState.mdvPercent).toFixed(3));
 
-  if (gameId === 'hunt') appState.fovCandidates = [85, 95, 100, 110];
-  else if (gameId === 'ow2') appState.fovCandidates = [85, 93, 100, 103];
-  else if (gameId === 'rivals') appState.fovCandidates = [82, 90, 98, 105];
-  else appState.fovCandidates = [85, 95, 103, 110];
+  if (gameId === 'hunt') {
+    appState.fovCandidates = [85, 95, 100, 110];
+    appState.drill = 'hunt_peek';
+  } else if (gameId === 'ow2') {
+    appState.fovCandidates = [85, 93, 100, 103];
+    appState.drill = 'ow2_duel';
+  } else if (gameId === 'rivals') {
+    appState.fovCandidates = [82, 90, 98, 105];
+    appState.drill = 'ow2_duel';
+  } else {
+    appState.fovCandidates = [85, 95, 103, 110];
+    appState.drill = 'flick_reset';
+  }
 
   renderGameButtons();
+  renderArchetypes();
   populateScopes();
   syncEngineAndUI();
   renderFovFinder();
@@ -1623,7 +1682,7 @@ function renderMethodsGrid() {
 
   for (const m of Object.values(METHODS_CATALOG)) {
     const card = document.createElement('div');
-    card.className = `method-card ${activeId === m.id ? 'active' : ''}`;
+    card.className = `method-card ${m.featured ? 'featured' : ''} ${activeId === m.id ? 'active' : ''}`;
     card.innerHTML = `
       <div>
         <h4>${m.name}</h4>
@@ -1631,8 +1690,8 @@ function renderMethodsGrid() {
         <p style="margin-top:7px;">${m.description}</p>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
-        <span style="font-size:11px; color:#64748b;">${m.author}</span>
-        <button class="btn btn-purple btn-sm" data-start-method="${m.id}">Spustit metodu</button>
+        <span style="font-size:11px; color:#94a3b8;">${m.author}</span>
+        <button class="btn ${m.featured ? 'btn-emerald' : 'btn-purple'} btn-sm" data-start-method="${m.id}">Spustit</button>
       </div>
     `;
     grid.appendChild(card);
@@ -1662,6 +1721,16 @@ function renderMethodsGrid() {
 
 function startInternetMethod(methodId) {
   if (appState.sweep.active) cancelBlindSweep();
+  const meta = METHODS_CATALOG[methodId];
+  // Automatically switch to the target game's authentic POV / FOV / Scope for Game Master Finders!
+  if (meta?.forceGame && GAMES[meta.forceGame]) {
+    selectGame(meta.forceGame);
+  }
+  if (meta?.forcePov) {
+    appState.pov = meta.forcePov;
+    syncEngineAndUI();
+  }
+
   const runner = new MethodRunner(methodId, {
     cm360: appState.cm360,
     baseCm360: appState.cm360,
@@ -1762,6 +1831,19 @@ function renderMethodProgressTable(runner) {
   const thead = $('methodTableHead');
   const tbody = $('methodTableBody');
   if (!wrap || !thead || !tbody) return;
+
+  if (runner.methodId === 'hunt_master' || runner.methodId === 'ow2_master' || runner.methodId === 'rivals_master') {
+    if (!runner.masterResults?.length) return;
+    wrap.style.display = 'block';
+    thead.innerHTML = '<tr><th>Fáze</th><th>Drill</th><th>cm/360°</th><th>Přesnost</th><th>Over / Under</th><th>Přímost</th><th>TTK</th><th>Skóre</th></tr>';
+    tbody.innerHTML = runner.masterResults
+      .map(
+        (r) =>
+          `<tr><td><strong>${r.phase}</strong></td><td>${r.drill}</td><td class="num">${r.cm360} cm</td><td>${r.accuracyPct}%</td><td>${r.overshootPct}% / ${r.undershootPct}%</td><td>${r.straightnessPct}%</td><td>${r.ttkMs} ms</td><td class="num" style="color:#fbbf24;">${r.score}</td></tr>`
+      )
+      .join('');
+    return;
+  }
 
   if (runner.methodId === 'psa_fast' || runner.methodId === 'psa_full') {
     if (!runner.psaHistory.length) return;

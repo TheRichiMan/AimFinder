@@ -20,6 +20,12 @@ export const GAMES = {
       { id: 'sniper', name: 'Sniper (Dlouhá optika)', zoom: 6.5, xmlKey: 'LongScopeMouseSensitivity' },
     ],
     defaultScopeId: 'iron',
+    featured: true,
+    archetypes: [
+      { id: 'hunt_iron', name: 'Rifle Iron Sights (Mosin / Krag)', scopeId: 'iron', pov: 'fps', fov: 100, drill: 'hunt_peek', wasd: true, targetStyle: 'humanoid' },
+      { id: 'hunt_deadeye', name: 'Deadeye / Marksman Sniper', scopeId: 'deadeye', pov: 'fps', fov: 95, drill: 'ads', wasd: false, targetStyle: 'humanoid' },
+      { id: 'hunt_cqb', name: 'Shotgun / CQB Compound', scopeId: 'shoulder', pov: 'fps', fov: 105, drill: 'flank_flick', wasd: true, targetStyle: 'humanoid' },
+    ],
   },
   ow2: {
     id: 'ow2',
@@ -37,6 +43,12 @@ export const GAMES = {
       { id: 'widow', name: 'Widowmaker / Ana (VFOV 30°)', zoom: 2.47, relativeLabel: 'Relative Aim Sensitivity (Widow/Ana)' },
     ],
     defaultScopeId: 'widow',
+    featured: true,
+    archetypes: [
+      { id: 'ow2_hitscan', name: 'Hitscan Flicks (Cassidy / Ashe / Widow)', scopeId: 'ashe', pov: 'fps', fov: 103, drill: 'ow2_duel', wasd: true, targetStyle: 'humanoid' },
+      { id: 'ow2_flank', name: 'Flanker / Dive (Tracer / Genji / Sojourn)', scopeId: 'ashe', pov: 'fps', fov: 103, drill: 'flank_flick', wasd: true, targetStyle: 'humanoid' },
+      { id: 'ow2_antiair', name: 'Anti-Air & Track (Soldier vs Pharah/Echo)', scopeId: 'widow', pov: 'fps', fov: 103, drill: 'aerial', wasd: true, targetStyle: 'orb' },
+    ],
   },
   rivals: {
     id: 'rivals',
@@ -54,6 +66,12 @@ export const GAMES = {
       { id: 'widow_mr', name: 'Black Widow Scope (2.5×)', zoom: 2.5, relativeLabel: 'Black Widow Zoom Sens' },
     ],
     defaultScopeId: 'widow_mr',
+    featured: true,
+    archetypes: [
+      { id: 'mr_hitscan', name: 'TPS Hitscan (Hela / Hawkeye / Widow)', scopeId: 'hawkeye', pov: 'tps', fov: 90, drill: 'ow2_duel', wasd: true, targetStyle: 'humanoid' },
+      { id: 'mr_dive', name: 'Dive / Flank TPS (Star-Lord / Psylocke)', scopeId: 'hawkeye', pov: 'tps', fov: 90, drill: 'flank_flick', wasd: true, targetStyle: 'humanoid' },
+      { id: 'mr_switch', name: 'Teamfight Switch (Punisher / Bucky)', scopeId: 'widow_mr', pov: 'tps', fov: 90, drill: 'target_switch', wasd: true, targetStyle: 'orb' },
+    ],
   },
   apex: {
     id: 'apex',

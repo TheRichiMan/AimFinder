@@ -27,6 +27,42 @@ export const PSA_SCHEDULE_FAST = [
 ];
 
 export const METHODS_CATALOG = {
+  hunt_master: {
+    id: 'hunt_master',
+    name: 'Hunt: Showdown 1896 Master Finder',
+    badge: '★ Primární • Bayou Peek + Hlavy',
+    author: 'Hunt 1896 (FPS • FOV 100° • 3D Kryty)',
+    featured: true,
+    forceGame: 'hunt',
+    forcePov: 'fps',
+    description:
+      'Slepě otestuje 3 typické Hunt zóny (30 / 40 / 52 cm/360°) na vykukování lovců z 3D krytů (Bayou Quick-Peek) a doladí mikro-přesnost hlavy na dálku. Výsledkem je přesné cm/360° i hotový attributes.xml.',
+    totalSteps: 4,
+  },
+  ow2_master: {
+    id: 'ow2_master',
+    name: 'Overwatch 2 Master Finder',
+    badge: '★ Primární • AD-Strafe + Flank + Air',
+    author: 'OW2 (FPS • FOV 103° • Hitscan & Dive)',
+    featured: true,
+    forceGame: 'ow2',
+    forcePov: 'fps',
+    description:
+      'Slepě otestuje 3 OW2 zóny (24 / 33 / 44 cm/360°) proti rychlému bezsetrvačnému AD-strafu s dashem a skoky, a pak ověří 180° flank + létající cíle (Pharah/Echo). Vyplivne OW2 sens + Widow/Ashe zoom %.',
+    totalSteps: 4,
+  },
+  rivals_master: {
+    id: 'rivals_master',
+    name: 'Marvel Rivals TPS Master Finder',
+    badge: '★ Primární • 3rd Person + Paralaxa',
+    author: 'Marvel Rivals (TPS přes rameno • FOV 90°)',
+    featured: true,
+    forceGame: 'rivals',
+    forcePov: 'tps',
+    description:
+      'Přepne na reálný 3rd-Person pohled přes pravé rameno, slepě otestuje 3 Rivals zóny (23 / 31 / 41 cm/360°) v rychlých duelech a potvrdí na 180° dive flanku + létajících hrdinech.',
+    totalSteps: 4,
+  },
   psa_fast: {
     id: 'psa_fast',
     name: 'Auto-PSA Rychlá (ioStux 4 kroky)',
@@ -113,7 +149,40 @@ export class MethodRunner {
     this.finalReport = null;
 
     // Method-specific state
-    if (methodId === 'psa_fast' || methodId === 'psa_full') {
+    if (methodId === 'hunt_master' || methodId === 'ow2_master' || methodId === 'rivals_master') {
+      const presets = {
+        hunt_master: {
+          zones: [30, 40, 52],
+          primaryDrill: 'hunt_peek',
+          confirmDrill: 'pokeball_flick',
+          primaryQuota: 12,
+          confirmQuota: 12,
+        },
+        ow2_master: {
+          zones: [24, 33, 44],
+          primaryDrill: 'ow2_duel',
+          confirmDrill: 'flank_flick',
+          primaryQuota: 12,
+          confirmQuota: 12,
+        },
+        rivals_master: {
+          zones: [23, 31, 41],
+          primaryDrill: 'ow2_duel',
+          confirmDrill: 'flank_flick',
+          primaryQuota: 12,
+          confirmQuota: 12,
+        },
+      };
+      this.masterSpec = presets[methodId];
+      const q = [...this.masterSpec.zones];
+      for (let i = q.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [q[i], q[j]] = [q[j], q[i]];
+      }
+      this.masterQueue = q;
+      this.masterResults = [];
+      this.masterAnchorCm = null;
+    } else if (methodId === 'psa_fast' || methodId === 'psa_full') {
       this.schedule = methodId === 'psa_full' ? PSA_SCHEDULE_FULL : PSA_SCHEDULE_FAST;
       // Classic PSA base = mousepad width (clamped to realistic 26..50 cm) or user current cm360
       this.psaBaseCm = clamp(startConfig.baseCm360 || startConfig.mousepadCm || 38, 22, 54);
@@ -157,6 +226,43 @@ export class MethodRunner {
 
   getNextStep() {
     if (this.finished) return null;
+
+    if (this.methodId === 'hunt_master' || this.methodId === 'ow2_master' || this.methodId === 'rivals_master') {
+      if (this.stepIndex < 3) {
+        const cm = this.masterQueue[this.stepIndex];
+        const descMap = {
+          hunt_master: '12 lovců vykukujících z 3D krytů — klidně používej pravé tlačítko (ADS) na hlavy!',
+          ow2_master: '12 rychlých AD-strafe + dash/jump cílů (Cassidy / Ashe / Hela duel).',
+          rivals_master: '12 rychlých TPS duelů přes pravé rameno (paralaxa zblízka jako Marvel Rivals).',
+        };
+        return {
+          stepNum: this.stepIndex + 1,
+          totalSteps: 4,
+          label: `${this.meta.name.split(' ')[0]} — Slepá zóna ${this.stepIndex + 1}/3`,
+          instruction: descMap[this.methodId],
+          drill: this.masterSpec.primaryDrill,
+          quota: this.masterSpec.primaryQuota,
+          durationSec: 20,
+          blindCm360: cm,
+          tag: 'zone',
+        };
+      }
+      const confirmDesc =
+        this.methodId === 'hunt_master'
+          ? 'Finální doladění: 12 malých přesných hlav na dálku (Pokeball Micro-Precision) pro potvrzení zastavení ruky.'
+          : 'Finální potvrzení: 12 cílů Flank & Air Ambush (95–180° flank + létající cíle nad hlavou).';
+      return {
+        stepNum: 4,
+        totalSteps: 4,
+        label: `${this.meta.name.split(' ')[0]} — Finální ověření (4/4)`,
+        instruction: confirmDesc,
+        drill: this.masterSpec.confirmDrill,
+        quota: this.masterSpec.confirmQuota,
+        durationSec: 20,
+        blindCm360: this.masterAnchorCm,
+        tag: 'confirm',
+      };
+    }
 
     if (this.methodId === 'psa_fast' || this.methodId === 'psa_full') {
       const sched = this.schedule[this.psaRoundIdx];
@@ -244,6 +350,66 @@ export class MethodRunner {
 
   recordStepResult(stepMeta, metrics) {
     this.stepIndex++;
+
+    if (this.methodId === 'hunt_master' || this.methodId === 'ow2_master' || this.methodId === 'rivals_master') {
+      const fScore = scoreFlickMetrics(metrics);
+      const row = {
+        phase: stepMeta.tag === 'zone' ? `Zóna ${this.stepIndex}/3` : 'Finální ověření',
+        drill: stepMeta.drill,
+        cm360: stepMeta.blindCm360,
+        score: fScore,
+        accuracyPct: metrics.accuracyPct,
+        overshootPct: metrics.overshootRatePct,
+        undershootPct: metrics.undershootRatePct,
+        straightnessPct: metrics.pathStraightnessPct,
+        ttkMs: metrics.avgTtkMs,
+      };
+      this.masterResults.push(row);
+
+      if (this.stepIndex < 3) {
+        return {
+          roundSummary: `Slepá zóna ${this.stepIndex}/3 dokončena (skóre ${fScore}, přesnost ${metrics.accuracyPct} %, over ${metrics.overshootRatePct} %).`,
+        };
+      }
+
+      if (this.stepIndex === 3) {
+        const sorted = [...this.masterResults].sort((a, b) => b.score - a.score);
+        const top1 = sorted[0];
+        const top2 = sorted[1];
+        const w1 = top1.score;
+        const w2 = top2.score * 0.5;
+        this.masterAnchorCm = Number(((top1.cm360 * w1 + top2.cm360 * w2) / (w1 + w2)).toFixed(1));
+        return {
+          roundSummary: `Všechny 3 herní zóny otestovány! Nejlepší základ je ${this.masterAnchorCm} cm/360° (vítěz zóny: ${top1.cm360} cm, skóre ${top1.score}). Teď jej potvrdíme ve finálním testu.`,
+        };
+      }
+
+      // Final confirmation tweak based on overshoot/undershoot in step 4
+      const bias = (metrics.overshootRatePct || 0) - (metrics.undershootRatePct || 0);
+      let adjustPct = 0;
+      let confirmNote = 'Finální ověření potvrdilo vyváženou citlivost bez nutnosti úpravy.';
+      if (bias > 18) {
+        adjustPct = 0.06;
+        confirmNote = `V závěrečném testu jsi lehce přestřeloval (${metrics.overshootRatePct} %) → finální číslo jemně zpomaleno o +6 %.`;
+      } else if (bias < -18) {
+        adjustPct = -0.06;
+        confirmNote = `V závěrečném testu jsi lehce nedotahoval (${metrics.undershootRatePct} %) → finální číslo jemně zrychleno o -6 %.`;
+      }
+
+      const finalCm = Number(clamp(this.masterAnchorCm * (1 + adjustPct), 16, 68).toFixed(1));
+      this.finished = true;
+      this.finalReport = {
+        methodId: this.methodId,
+        methodName: this.meta.name,
+        optimalCm360: finalCm,
+        rangeMinCm: Number(Math.max(16, finalCm - 4).toFixed(1)),
+        rangeMaxCm: Number(Math.min(68, finalCm + 4).toFixed(1)),
+        headline: `${this.meta.name}: tvé optimum je ${finalCm} cm/360°`,
+        summary: `${confirmNote} Výsledek zohledňuje přesnost, čistotu zastavení i reálný pohyb cílů pro tuto hru.`,
+        tableRows: this.masterResults,
+      };
+      return { roundSummary: `Hotovo! ${this.finalReport.headline}` };
+    }
 
     if (this.methodId === 'psa_fast' || this.methodId === 'psa_full') {
       const flickScore = scoreFlickMetrics(metrics);

@@ -202,11 +202,13 @@ export class AimEngine3D {
     this.lastTrackTickTime = 0;
     this.lastMouseSpeed = 0;
 
-    // Active targets
+    // Active targets & 3D tactical cover walls (used in Hunt: Showdown Quick-Peek drill!)
     this.target = null;
-    this.targets = []; // multi-target for gridshot_6 & target_switch
+    this.targets = [];
+    this.coverWalls = [];
     this.turnPhase = 'front';
-    this.centerResetNext = true; // alternates center <-> eccentric in flick_reset
+    this.flankPhase = 'front';
+    this.centerResetNext = true;
     this.flickSequenceIndex = 0;
 
     this.telemetry = null;
@@ -426,12 +428,13 @@ export class AimEngine3D {
     this.blindLabel = options.blindLabel || '';
 
     const defaultQuota =
-      drill === 'turn180' ? 12 : drill === 'fov' ? 18 : drill === 'strafe_click' || drill === 'aerial' ? 20 : 24;
+      drill === 'turn180' ? 12 : drill === 'flank_flick' ? 16 : drill === 'hunt_peek' || drill === 'fov' ? 18 : drill === 'ow2_duel' || drill === 'strafe_click' || drill === 'aerial' ? 20 : 24;
     this.targetQuota = options.targetQuota || defaultQuota;
     this.drillDurationSec = options.durationSec || (drill === 'gridshot_6' ? 30 : drill === 'target_switch' ? 26 : 22);
     this.targetsCleared = 0;
     this.flickSequenceIndex = 0;
     this.turnPhase = 'front';
+    this.flankPhase = 'front';
     this.centerResetNext = true;
     this.yawDeg = 0;
     this.pitchDeg = 0;
@@ -447,6 +450,14 @@ export class AimEngine3D {
     this.impactRings = [];
     this.targets = [];
     this.target = null;
+    this.coverWalls =
+      drill === 'hunt_peek'
+        ? [
+            { x: -7.5, y: 1.5, z: 22, sx: 3.0, sy: 3.0, sz: 0.7 },
+            { x: 0.0, y: 1.5, z: 28, sx: 3.4, sy: 3.0, sz: 0.7 },
+            { x: 7.5, y: 1.5, z: 22, sx: 3.0, sy: 3.0, sz: 0.7 },
+          ]
+        : [];
     this.drillStartTime = performance.now();
     this.state = 'running';
 
@@ -710,6 +721,137 @@ export class AimEngine3D {
 
   _spawnNextTarget() {
     const basis = this._getCameraBasis();
+
+    // 1. Hunt: Showdown 1896 — Bayou Quick-Peek from 3D Cover + ADS Headshot!
+    if (this.drill === 'hunt_peek') {
+      const walls = this.coverWalls.length ? this.coverWalls : [{ x: 0, y: 1.5, z: 26, sx: 3.2, sy: 3.0, sz: 0.7 }];
+      const w = walls[Math.floor(Math.random() * walls.length)];
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const startX = w.x + side * (w.sx * 0.42);
+      const peekX = w.x + side * (w.sx * 0.5 + 1.05 + Math.random() * 1.1);
+      const crouchOffset = Math.random() < 0.35 ? -0.35 : 0; // realistic Hunt crouch-peek!
+      const worldPos = { x: startX, y: 1.48 + crouchOffset, z: w.z + 0.6 };
+      const ang = this._cameraAnglesToWorld(worldPos, basis);
+      const radiusMeters = 0.46;
+      const radiusDeg = radToDeg(Math.atan(radiusMeters / ang.dist));
+
+      this.target = {
+        kind: 'humanoid',
+        huntPeek: true,
+        peekStartX: startX,
+        peekTargetX: peekX,
+        peekBaseY: worldPos.y,
+        peekZ: worldPos.z,
+        peekDir: side,
+        peekSpeed: 3.2 + Math.random() * 1.6,
+        worldPos,
+        radiusMeters,
+        dist: ang.dist,
+        spawnTs: performance.now(),
+        requireAds: false,
+        bucket: 'strafe',
+        is180: false,
+      };
+      this.telemetry.beginTargetAttempt({
+        targetYawDeg: ang.yawDeg, targetPitchDeg: ang.pitchDeg,
+        targetRadiusDeg: radiusDeg, distanceMeters: ang.dist,
+        aimYawDeg: this.yawDeg, aimPitchDeg: this.pitchDeg,
+        isAds: this.isADS, requireAds: false, is180: false, bucket: 'strafe',
+      });
+      return;
+    }
+
+    // 2. Overwatch 2 & Marvel Rivals — Fast Zero-Inertia AD-Strafe + Sudden Dash/Jump Flicks!
+    if (this.drill === 'ow2_duel') {
+      const dist = 14 + Math.random() * 10;
+      const yawDeg = clamp(this.yawDeg + (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 24), -44, 44);
+      const pitchDeg = (Math.random() - 0.5) * 8;
+      const worldPos = this._dirToWorld(yawDeg, pitchDeg, dist);
+      const ang = this._cameraAnglesToWorld(worldPos, basis);
+      const radiusMeters = 0.48;
+      const radiusDeg = radToDeg(Math.atan(radiusMeters / ang.dist));
+
+      this.target = {
+        kind: 'humanoid',
+        ow2Duel: true,
+        yawDeg,
+        pitchDeg,
+        basePitch: pitchDeg,
+        dist,
+        velYaw: (Math.random() < 0.5 ? -1 : 1) * (22 + Math.random() * 18), // Snappy OW2/Rivals strafe speed!
+        velY: 0,
+        jumpOffset: 0,
+        nextStrafeFlip: performance.now() + 360 + Math.random() * 520,
+        nextDash: performance.now() + 950 + Math.random() * 1100,
+        worldPos,
+        radiusMeters,
+        spawnTs: performance.now(),
+        requireAds: false,
+        bucket: 'strafe',
+        is180: false,
+      };
+      this.telemetry.beginTargetAttempt({
+        targetYawDeg: ang.yawDeg, targetPitchDeg: ang.pitchDeg,
+        targetRadiusDeg: radiusDeg, distanceMeters: ang.dist,
+        aimYawDeg: this.yawDeg, aimPitchDeg: this.pitchDeg,
+        isAds: this.isADS, requireAds: false, is180: false, bucket: 'strafe',
+      });
+      return;
+    }
+
+    // 3. Flank & Aerial Ambush (OW2 Tracer/Genji/Pharah, Marvel Rivals Spider-Man/Black Panther/Iron Man)
+    if (this.drill === 'flank_flick') {
+      const mode = this.flankPhase; // 'front' -> 'flank' -> 'air' cycle!
+      this.flankPhase = mode === 'front' ? 'flank' : mode === 'flank' ? 'air' : 'front';
+
+      let targetYaw = 0, targetPitch = 0, dist = 15, bucket = 'medium', is180 = false, aerial = false;
+      if (mode === 'front') {
+        targetYaw = (Math.random() - 0.5) * 28;
+        targetPitch = (Math.random() - 0.5) * 6;
+        dist = 15 + Math.random() * 7;
+        bucket = 'medium';
+      } else if (mode === 'flank') {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const turnAngle = 95 + Math.random() * 85; // 95°..180° sudden flank!
+        targetYaw = wrapDeg(this.yawDeg + side * turnAngle);
+        targetPitch = (Math.random() - 0.5) * 8;
+        dist = 12 + Math.random() * 6;
+        bucket = 'turn180';
+        is180 = true;
+        this.sfx.turnCue();
+      } else {
+        targetYaw = wrapDeg(this.yawDeg + (Math.random() - 0.5) * 56);
+        targetPitch = 22 + Math.random() * 20; // Overhead flying hero!
+        dist = 16 + Math.random() * 8;
+        bucket = 'aerial';
+        aerial = true;
+      }
+
+      const worldPos = this._dirToWorld(targetYaw, targetPitch, dist);
+      const ang = this._cameraAnglesToWorld(worldPos, basis);
+      const radiusMeters = is180 ? 0.60 : 0.52;
+      const radiusDeg = radToDeg(Math.atan(radiusMeters / ang.dist));
+
+      this.target = {
+        kind: aerial ? 'orb' : 'humanoid',
+        aerial,
+        yawDeg: targetYaw,
+        pitchDeg: targetPitch,
+        basePitch: targetPitch,
+        dist,
+        velYaw: aerial ? (Math.random() < 0.5 ? -1 : 1) * 14 : 0,
+        phase: Math.random() * Math.PI * 2,
+        worldPos, radiusMeters, spawnTs: performance.now(),
+        requireAds: false, bucket, is180,
+      };
+      this.telemetry.beginTargetAttempt({
+        targetYawDeg: ang.yawDeg, targetPitchDeg: ang.pitchDeg,
+        targetRadiusDeg: radiusDeg, distanceMeters: ang.dist,
+        aimYawDeg: this.yawDeg, aimPitchDeg: this.pitchDeg,
+        isAds: this.isADS, requireAds: false, is180, bucket,
+      });
+      return;
+    }
 
     if (this.drill === 'tracking') {
       const dist = 16;
@@ -1158,8 +1300,50 @@ export class AimEngine3D {
       return;
     }
 
-    // Moving single targets (Strafe-Click & Aerial)
-    if (this.target && (this.target.moving || this.target.aerial)) {
+    // Moving single targets: Hunt Quick-Peek, OW2/Rivals AD-Strafe+Dash, Strafe-Click & Aerial
+    if (this.target && this.target.huntPeek) {
+      const t = this.target;
+      const dx = t.peekTargetX - t.worldPos.x;
+      if (Math.abs(dx) > 0.08) {
+        t.worldPos.x += Math.sign(dx) * Math.min(Math.abs(dx), t.peekSpeed * dt);
+      } else {
+        // Subtle hunter strafe-jiggle while peeking
+        t.worldPos.x = t.peekTargetX + Math.sin(elapsedSec * 3.4) * 0.55;
+      }
+      const ang = this._cameraAnglesToWorld(t.worldPos, basis);
+      this.telemetry.updateTargetAngles(ang.yawDeg, ang.pitchDeg);
+    } else if (this.target && this.target.ow2Duel) {
+      const t = this.target;
+      // Zero-inertia OW2/Marvel Rivals AD-strafe direction flips + occasional dash & jump!
+      if (now >= t.nextStrafeFlip) {
+        t.velYaw = -Math.sign(t.velYaw || 1) * (20 + Math.random() * 20);
+        t.nextStrafeFlip = now + 320 + Math.random() * 520;
+        if (Math.random() < 0.28 && t.jumpOffset <= 0.01) t.velY = 5.0; // tactical bunny-hop!
+      }
+      if (now >= t.nextDash) {
+        // Sudden Tracer blink / Genji / Psylocke sideways burst!
+        t.yawDeg = clamp(t.yawDeg + Math.sign(t.velYaw || 1) * (10 + Math.random() * 8), -44, 44);
+        t.nextDash = now + 1100 + Math.random() * 1200;
+      }
+      t.yawDeg += t.velYaw * dt;
+      if (t.yawDeg > 44 || t.yawDeg < -44) {
+        t.velYaw *= -1;
+        t.yawDeg = clamp(t.yawDeg, -44, 44);
+      }
+      // Jump arc
+      if (t.jumpOffset > 0 || t.velY > 0) {
+        t.jumpOffset += t.velY * dt;
+        t.velY -= 14.5 * dt;
+        if (t.jumpOffset < 0) { t.jumpOffset = 0; t.velY = 0; }
+      }
+      t.worldPos = {
+        x: Math.sin(degToRad(t.yawDeg)) * Math.cos(degToRad(t.basePitch)) * t.dist,
+        y: 1.72 + Math.sin(degToRad(t.basePitch)) * t.dist + t.jumpOffset,
+        z: Math.cos(degToRad(t.yawDeg)) * Math.cos(degToRad(t.basePitch)) * t.dist,
+      };
+      const ang = this._cameraAnglesToWorld(t.worldPos, basis);
+      this.telemetry.updateTargetAngles(ang.yawDeg, ang.pitchDeg);
+    } else if (this.target && (this.target.moving || this.target.aerial)) {
       if (this.target.moving) {
         if (now >= this.target.nextDirChange) {
           this.target.velYaw = -Math.sign(this.target.velYaw || 1) * (13 + Math.random() * 16);
@@ -1544,6 +1728,13 @@ export class AimEngine3D {
 
     if (this.gl3d.ok) {
       this.gl3d.beginFrame(basis, hfovDeg, this.width, this.height);
+
+      // Render 3D cover walls (Hunt: Showdown Quick-Peek wooden/tactical barricades!)
+      for (const cw of this.coverWalls) {
+        this.gl3d.drawBox({ x: cw.x, y: cw.y, z: cw.z }, cw.sx, cw.sy, cw.sz, [0.24, 0.21, 0.19, 1.0], 0.08, 0.35);
+        // Subtle glowing tactical top edge for crisp silhouette contrast
+        this.gl3d.drawBox({ x: cw.x, y: cw.y + cw.sy * 0.5 + 0.04, z: cw.z }, cw.sx + 0.06, 0.06, cw.sz + 0.04, [0.78, 0.56, 0.24, 1.0], 0.45, 0.2);
+      }
 
       // Render 3D targets
       if (this.drill === 'target_switch' || this.drill === 'gridshot_6') {

@@ -11,8 +11,8 @@
     <div class="brand">
       <div class="brand-icon">AI</div>
       <div>
-        <h1>Sensitivity, Zoom &amp; FOV Finder Pro</h1>
-        <small>3D FPS / TPS • Oblivity Blind Sweep • Aimlabs Profil • 10cm DPI &amp; Hz Kalibrace</small>
+        <h1>AimFinder Pro — Hunt • OW2 • Marvel Rivals</h1>
+        <small>GPU WebGL2 3D FPS/TPS • Herní Master Findery • Auto-PSA / Oblivity • Zoom &amp; FOV</small>
       </div>
     </div>
 
@@ -43,8 +43,16 @@
     <!-- Left Sidebar -->
     <aside class="sidebar">
       <div class="card">
-        <div class="card-title">1. Hra, Pohled (POV/FOV) &amp; Pohyb</div>
+        <div class="card-title">1. Hra, Role (Archetyp) &amp; Pohled</div>
         <div class="game-grid" id="gameGrid"></div>
+
+        <div class="field" id="archetypeField">
+          <div class="field-row">
+            <label>Rychlý preset role / zbraně</label>
+            <span class="val" style="color:var(--emerald);">1-klik</span>
+          </div>
+          <div class="archetype-list" id="archetypeList"></div>
+        </div>
 
         <div class="field">
           <div class="field-row">
@@ -232,51 +240,51 @@
       </div>
 
       <div class="card">
-        <div class="card-title">3. Pro Flick Lab &amp; Tréninkové drilly</div>
+        <div class="card-title">3. Hunt / OW2 / Rivals Drilly &amp; Flick Lab</div>
         <div class="drill-list" id="drillList">
-          <button class="drill-btn active" data-drill="flick_reset">
-            <strong><span>Center-Reset Flicks – SpiderShot (24)</span><span class="tag-new">Top Flick</span></strong>
-            <small>Střed → přesný úhel (9°/21°/35°/48°) → střed. Nejčistší test flicků</small>
+          <button class="drill-btn active" data-drill="hunt_peek">
+            <strong><span>Hunt 1896: Bayou Quick-Peek (18 cílů)</span><span class="tag-new">Hunt</span></strong>
+            <small>3D kryty na střelnici — lovci vykukují zpoza krytu, ADS headshot</small>
           </button>
-          <button class="drill-btn" data-drill="gridshot_6">
-            <strong><span>Sixshot / Gridshot – 3 koule (30 s)</span><span class="tag-new">Rychlé</span></strong>
-            <small>3 aktivní 3D cíle najednou na stěně — řetězení rychlých flicků</small>
+          <button class="drill-btn" data-drill="ow2_duel">
+            <strong><span>OW2 / Rivals: AD-Strafe + Dash (20 cílů)</span><span class="tag-new">OW2/MR</span></strong>
+            <small>Rychlý bezsetrvačný strafe, náhlý dash/blink a skoky (Cassidy/Hela)</small>
+          </button>
+          <button class="drill-btn" data-drill="flank_flick">
+            <strong><span>Flank &amp; Air Ambush – 180° / Air (16 cílů)</span><span class="tag-new">OW2/MR</span></strong>
+            <small>Čelní cíl → náhlý 95–180° flank za záda → létající Pharah/Iron Man</small>
+          </button>
+          <button class="drill-btn" data-drill="flick_reset">
+            <strong>Center-Reset Flicks – SpiderShot (24 cílů)</strong>
+            <small>Střed → přesný úhel (9°/21°/35°/48°) → střed (kalibrační flicky)</small>
           </button>
           <button class="drill-btn" data-drill="pokeball_flick">
-            <strong><span>Pokeball Micro-Precision (24 cílů)</span><span class="tag-new">Hlavy</span></strong>
-            <small>Malé cíle velikosti hlavy (24–36 m) pro mikro-korekce (Hunt/Val)</small>
+            <strong>Pokeball Micro-Precision (24 cílů)</strong>
+            <small>Malé hlavy na 24–36 m pro mikro-korekce (Hunt / Widow / Hawkeye)</small>
           </button>
-          <button class="drill-btn" data-drill="flicks">
-            <strong>Multi-Angle Free Flicks (24 cílů)</strong>
-            <small>Volné po sobě jdoucí flicky napříč krátkými i širokými úhly</small>
-          </button>
-          <button class="drill-btn" data-drill="strafe_click">
-            <strong>Strafe-Click – Hunt Duel (20 cílů)</strong>
-            <small>Pohybující se 3D silueta – click-timing na zlatou hlavu</small>
-          </button>
-          <button class="drill-btn" data-drill="aerial">
-            <strong>Létající / Vertikální Flicky (20 cílů)</strong>
-            <small>Test osy Y (Pharah, Echo, Iron Man, Spider-Man)</small>
-          </button>
-          <button class="drill-btn" data-drill="turn180">
-            <strong>180° Otočky &amp; Podložka (12 cílů)</strong>
-            <small>Rychlé 180° flicky za záda a kontrola prostoru podložky</small>
+          <button class="drill-btn" data-drill="gridshot_6">
+            <strong>Sixshot / Gridshot – 3 koule (30 s)</strong>
+            <small>3 aktivní 3D koule najednou — rychlé řetězení flicků</small>
           </button>
           <button class="drill-btn" data-drill="tracking">
             <strong>Tracking – Pohyblivý cíl (22 s)</strong>
-            <small>Odhalí třes (moc rychlá) nebo zaostávání (moc pomalá)</small>
+            <small>Odhalí třes (moc rychlá) nebo zaostávání (Soldier / Star-Lord)</small>
           </button>
           <button class="drill-btn" data-drill="target_switch">
             <strong>Target Switching – 3 cíle (26 s)</strong>
             <small>OW2 / Marvel Rivals styl: znič cíl paprskem a hned přepni</small>
           </button>
+          <button class="drill-btn" data-drill="aerial">
+            <strong>Létající / Vertikální Flicky (20 cílů)</strong>
+            <small>Test osy Y (Pharah, Echo, Iron Man, Storm, Spider-Man)</small>
+          </button>
           <button class="drill-btn" data-drill="ads">
             <strong>ADS / Zoom Finder (20 cílů)</strong>
-            <small>Drž pravé tlačítko – spočítá ideální ADS násobič a MDV %</small>
+            <small>Drž pravé tlačítko – Hunt Iron/Deadeye/Marksman &amp; OW2 Widow/Ashe</small>
           </button>
           <button class="drill-btn" data-drill="fov">
             <strong>FOV Finder (A/B/C srovnání)</strong>
-            <small>Otestuje 4 různá FOV a vyhodnotí nejlepší zorné pole</small>
+            <small>Porovná 4 hodnoty FOV pro Hunt (85–110°), OW2 i Rivals</small>
           </button>
         </div>
       </div>
@@ -448,11 +456,12 @@
             <div>
               <label style="font-size:11px; color:var(--muted);">Typ testu ve sweepu</label>
               <select id="sweepDrillType">
-                <option value="flick_reset" selected>Center-Reset SpiderShot (12 cílů / úroveň – top pro flicky)</option>
+                <option value="hunt_peek" selected>Hunt 1896: Bayou Quick-Peek (12 cílů / úroveň)</option>
+                <option value="ow2_duel">OW2 / Rivals: AD-Strafe + Dash (12 cílů / úroveň)</option>
+                <option value="flank_flick">Flank &amp; Air Ambush 180°/Air (12 cílů / úroveň)</option>
+                <option value="flick_reset">Center-Reset SpiderShot (12 cílů / úroveň)</option>
                 <option value="pokeball_flick">Pokeball Micro-Precision (12 cílů / úroveň)</option>
                 <option value="gridshot_6">Sixshot 3-cíl Speed Flicks (15 s / úroveň)</option>
-                <option value="flicks">Volné Flicky (14 cílů / úroveň)</option>
-                <option value="strafe_click">Strafe-Click – Hunt (12 cílů / úroveň)</option>
                 <option value="tracking">Tracking (14 s / úroveň)</option>
                 <option value="target_switch">Target Switching (15 s / úroveň)</option>
               </select>
